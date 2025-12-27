@@ -1,0 +1,220 @@
+function spread(divObject, imageobject) {
+
+    if (document.getElementById(divObject).style.display == 'inline') {
+        document.getElementById(divObject).style.display = 'none';
+        document.getElementById(imageobject).src = "/images/expandall.gif";
+
+    } else {
+        document.getElementById(divObject).style.display = 'inline';
+        document.getElementById(imageobject).src = "/images/collapseall.gif";
+    }
+}
+
+function displayObject(divObject) {
+    if (document.getElementById(divObject).style.display == 'inline') {
+        document.getElementById(divObject).style.display = 'none';
+    } else {
+        document.getElementById(divObject).style.display = 'inline';
+    }
+    window.dispatchEvent(new Event('resize'));
+}
+
+
+function LTrim(str){
+    var whitespace = new String(" \t\n\r");
+    var s = new String(str);
+    if (whitespace.indexOf(s.charAt(0)) != -1)    {
+        var j = 0, i = s.length;
+        while (j < i && whitespace.indexOf(s.charAt(j)) != -1) {
+            j++;
+        }
+        s = s.substring(j, i);
+    }
+
+    return s;
+}
+
+function RTrim(str){
+
+    var whitespace = new String(" \t\n\r");
+    var s = new String(str);
+    if (whitespace.indexOf(s.charAt(s.length - 1)) != -1)   {
+        var i = s.length - 1;
+        while (i >= 0 && whitespace.indexOf(s.charAt(i)) != -1){
+            i--;
+        }
+        s = s.substring(0, i + 1);
+    }
+    return s;
+}
+
+function Trim(str){
+    return RTrim(LTrim(str));
+}
+
+
+function XMLEncode(str){
+    str = Trim(str);
+    str = str.replace("&", "&amp;");
+    str = str.replace("<", "&lt;");
+    str = str.replace(">", "&gt;");
+    str = str.replace("'", "&apos;");
+    str = str.replace("\"", "&quot;");
+    return str;
+}
+
+
+
+function IsInt(objStr, sign, zero) {
+
+    var reg;
+    var bolzero;
+    if (Trim(objStr) == "")  {
+        return false;
+    } else    {
+        objStr = objStr.toString();
+    }
+
+    if ((sign == null) || (Trim(sign) == ""))  {
+        sign = "+-";
+    }
+
+    if ((zero == null) || (Trim(zero) == ""))  {
+        bolzero = false;
+    } else {
+        zero = zero.toString();
+        if (zero == "0")  {
+            bolzero = true;
+        } else {
+            alert("检查是否包含0参数，只可为(空、0)");
+        }
+    }
+
+    switch (sign)  {
+        case "+-":
+            reg = /(^-?|^\+?)\d+$/;
+            break;
+        case "+":
+            if (!bolzero)  {
+                reg = /^\+?[0-9]*[1-9][0-9]*$/;
+            } else  {
+                reg = /^\+?[0-9]*[0-9][0-9]*$/;
+            }
+            break;
+        case "-":
+            if (!bolzero) {
+                reg = /^-[0-9]*[1-9][0-9]*$/;
+            } else {
+                reg = /^-[0-9]*[0-9][0-9]*$/;
+            }
+            break;
+        default:
+            alert("检查符号参数，只可为(空、+、-)");
+            return false;
+            break;
+    }
+
+    var r = objStr.match(reg);
+
+    if (r == null)  {
+        return false;
+    } else   {
+        return true;
+    }
+}
+
+function cgQuoteattr(s, preserveCR) {
+    preserveCR = preserveCR ? '&#13;' : '\n';
+    return ('' + s) /* Forces the conversion to string. */
+        .replace(/&/g, '&amp;') /* This MUST be the 1st replacement. */
+        .replace(/'/g, '&apos;') /* The 4 other predefined entities, required. */
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        /*
+        You may add other replacements here for HTML only 
+        (but it's not necessary).
+        Or for XML, only if the named entities are defined in its DTD.
+        */ 
+        .replace(/\r\n/g, preserveCR) /* Must be before the next replacement. */
+        .replace(/[\r\n]/g, preserveCR);
+        ;
+}
+
+function cgEscape(s) {
+    return ('' + s) /* Forces the conversion to string. */
+        .replace(/\\/g, '\\\\') /* This MUST be the 1st replacement. */
+        .replace(/\t/g, '\\t') /* These 2 replacements protect whitespaces. */
+        .replace(/\n/g, '\\n')
+        .replace(/\u00A0/g, '\\u00A0') /* Useful but not absolutely necessary. */
+        .replace(/&/g, '\\x26') /* These 5 replacements protect from HTML/XML. */
+        .replace(/'/g, '\\x27')
+        .replace(/"/g, '\\x22')
+        .replace(/</g, '\\x3C')
+        .replace(/>/g, '\\x3E')
+        ;
+}
+
+function cgCheckPwdStrength(password){
+    var matchedCase = new Array();
+    matchedCase.push("[$@$!%*#?&]"); // Special Charector
+    matchedCase.push("[A-Z]");      // Uppercase Alpabates
+    matchedCase.push("[0-9]");      // Numbers
+    matchedCase.push("[a-z]");     // Lowercase Alphabates
+
+    // Check the conditions
+    var ctr = 0;
+    for (var i = 0; i < matchedCase.length; i++) {
+        if (new RegExp(matchedCase[i]).test(password)) {
+            ctr++;
+        }
+    }
+    if(password.length < 8) {
+        ctr = 0;
+    }
+
+    return ctr;
+}
+
+    
+function cgShowPwdStrengthTip(password, tipEle) {       
+    
+    var ctr = cgCheckPwdStrength(password);
+    // Display it
+    var color = "";
+    var strength = "";
+    switch (ctr) {
+        case 0:
+        case 1:
+        case 2:
+            strength = "密码强度：<strong>Very Weak</strong>";
+            color = "red";
+            break;
+        case 3:
+            strength = "密码强度：<strong>Medium</strong>";
+            color = "orange";
+            break;
+        case 4:
+            strength = "密码强度：<strong>Strong</strong>";
+            color = "green";
+            break;
+    }
+    document.getElementById(tipEle).innerHTML = strength;
+    document.getElementById(tipEle).style.color = color;
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+}
+function CGHasExtension(filename, exts) {
+    //return (new RegExp('(' + exts.join('|').replace(/\./g, '\\.') + ')$')).test(filename);
+    return (new RegExp('(' + exts.join('|').replace(/[-[\]{}()*+?.,\\^$#\s]/g, '\\$&') + ')$')).test(filename.toLowerCase());
+}
+/*judge if the string contains only character and number*/
+function isFilename(str) {
+    var filenameRegex=/^[A-Za-z0-9_\.-]+$/;
+    var bFile=filenameRegex.test(str);
+		
+    return bFile;
+			
+}

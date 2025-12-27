@@ -1,0 +1,462 @@
+.data:
+	N: .word 10
+	a.0:	.word 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+		.space 0
+	_str_0: .asciiz ", "
+	_str_1: .asciiz "\n"
+	_str_2: .asciiz ", "
+	_str_3: .asciiz ", "
+	_str_4: .asciiz "\n"
+
+.text:
+	
+# jump to main
+	jal main
+	j end
+
+fib:
+
+fib_entry:
+	
+# %0 = icmp eq i32 %i, 1
+	seq $t0 $a1 1
+	
+# br i1 %0, label %fib_label0, label %fib_label1
+	bne $t0 $zero fib_label0
+	j fib_label1
+
+fib_label0:
+	
+# ret i32 1
+	li $v0 1
+	jr $ra
+
+fib_label1:
+	
+# %1 = icmp eq i32 %i, 2
+	seq $t0 $a1 2
+	
+# br i1 %1, label %fib_label2, label %fib_label3
+	bne $t0 $zero fib_label2
+	j fib_label3
+
+fib_label2:
+	
+# ret i32 2
+	li $v0 2
+	jr $ra
+
+fib_label3:
+	
+# %2 = sub i32 %i, 1
+	li $k1 1
+	subu $t0 $a1 $k1
+	
+# %3 = call i32 @fib(i32 %2)
+	sw $t2 -8($sp)
+	sw $t1 -12($sp)
+	sw $a1 -16($sp)
+	sw $t0 -20($sp)
+	sw $sp -24($sp)
+	sw $ra -28($sp)
+	move $a1 $t0
+	addiu $sp $sp -28
+	jal fib
+	lw $ra 0($sp)
+	lw $sp 4($sp)
+	lw $t2 -8($sp)
+	lw $t1 -12($sp)
+	lw $a1 -16($sp)
+	lw $t0 -20($sp)
+	move $t1 $v0
+	
+# %4 = sub i32 %i, 2
+	li $k1 2
+	subu $t0 $a1 $k1
+	
+# %5 = call i32 @fib(i32 %4)
+	sw $t2 -8($sp)
+	sw $t1 -12($sp)
+	sw $a1 -16($sp)
+	sw $t0 -20($sp)
+	sw $sp -24($sp)
+	sw $ra -28($sp)
+	move $a1 $t0
+	addiu $sp $sp -28
+	jal fib
+	lw $ra 0($sp)
+	lw $sp 4($sp)
+	lw $t2 -8($sp)
+	lw $t1 -12($sp)
+	lw $a1 -16($sp)
+	lw $t0 -20($sp)
+	move $t2 $v0
+	
+# %6 = add i32 %3, %5
+	addu $t0 $t1 $t2
+	
+# ret i32 %6
+	move $v0 $t0
+	jr $ra
+
+main:
+
+main_entry:
+	
+# %0 = call i32 @getint()
+	li $v0 5
+	syscall
+	move $t0 $v0
+	
+# %1 = call i32 @getint()
+	li $v0 5
+	syscall
+	move $t1 $v0
+	
+# %2 = mul i32 %0, %1
+	mult $t0 $t1
+	mflo $t2
+	
+# %3 = sub i32 0, %2
+	li $k0 0
+	subu $t0 $k0 $t2
+	
+# %4 = call i32 @fib(i32 4)
+	sw $t1 -4($sp)
+	sw $t4 -8($sp)
+	sw $t3 -12($sp)
+	sw $t0 -16($sp)
+	sw $t5 -20($sp)
+	sw $t2 -24($sp)
+	sw $sp -28($sp)
+	sw $ra -32($sp)
+	li $a1 4
+	addiu $sp $sp -32
+	jal fib
+	lw $ra 0($sp)
+	lw $sp 4($sp)
+	lw $t1 -4($sp)
+	lw $t4 -8($sp)
+	lw $t3 -12($sp)
+	lw $t0 -16($sp)
+	lw $t5 -20($sp)
+	lw $t2 -24($sp)
+	move $t1 $v0
+	
+# %5 = mul i32 %3, %4
+	mult $t0 $t1
+	mflo $t2
+	
+# %6 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 1
+	la $k0, a.0
+	addiu $t0 $k0 4
+	
+# %7 = load i32, i32* %6
+	lw $t1 0($t0)
+	
+# %8 = add i32 %5, %7
+	addu $t3 $t2 $t1
+	
+# %9 = sdiv i32 %8, 5
+	li $k1 1717986919
+	mult $t3 $k1
+	mfhi $k1
+	sra $k1 $k1 1
+	sra $k0 $t3 31
+	subu $k1 $k1 $k0
+	move $t1 $k1
+	
+# %10 = call i32 @fib(i32 5)
+	sw $t1 -4($sp)
+	sw $t4 -8($sp)
+	sw $t3 -12($sp)
+	sw $t0 -16($sp)
+	sw $t5 -20($sp)
+	sw $t2 -24($sp)
+	sw $sp -28($sp)
+	sw $ra -32($sp)
+	li $a1 5
+	addiu $sp $sp -32
+	jal fib
+	lw $ra 0($sp)
+	lw $sp 4($sp)
+	lw $t1 -4($sp)
+	lw $t4 -8($sp)
+	lw $t3 -12($sp)
+	lw $t0 -16($sp)
+	lw $t5 -20($sp)
+	lw $t2 -24($sp)
+	move $t2 $v0
+	
+# %11 = add i32 %10, 2
+	li $k1 2
+	addu $t3 $t2 $k1
+	
+# %12 = call i32 @fib(i32 %11)
+	sw $t1 -4($sp)
+	sw $t4 -8($sp)
+	sw $t3 -12($sp)
+	sw $t0 -16($sp)
+	sw $t5 -20($sp)
+	sw $t2 -24($sp)
+	sw $sp -28($sp)
+	sw $ra -32($sp)
+	move $a1 $t3
+	addiu $sp $sp -32
+	jal fib
+	lw $ra 0($sp)
+	lw $sp 4($sp)
+	lw $t1 -4($sp)
+	lw $t4 -8($sp)
+	lw $t3 -12($sp)
+	lw $t0 -16($sp)
+	lw $t5 -20($sp)
+	lw $t2 -24($sp)
+	move $t2 $v0
+	
+# %13 = sub i32 1197, %12
+	li $k0 1197
+	subu $t3 $k0 $t2
+	
+# %14 = add i32 %13, -10091
+	li $k1 -10091
+	addu $t2 $t3 $k1
+	
+# %15 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 0
+	la $k0, a.0
+	addiu $t3 $k0 0
+	
+# %16 = load i32, i32* %15
+	lw $t4 0($t3)
+	
+# %17 = mul i32 %9, %9
+	mult $t1 $t1
+	mflo $t5
+	
+# %18 = add i32 %16, %17
+	addu $t1 $t4 $t5
+	
+# store i32 %18, i32* %15
+	sw $t1 0($t3)
+	
+# %19 = load i32, i32* %6
+	lw $t1 0($t0)
+	
+# %20 = add i32 %19, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %20, i32* %6
+	sw $t3 0($t0)
+	
+# %21 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 2
+	la $k0, a.0
+	addiu $t0 $k0 8
+	
+# %22 = load i32, i32* %21
+	lw $t1 0($t0)
+	
+# %23 = add i32 %22, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %23, i32* %21
+	sw $t3 0($t0)
+	
+# %24 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 3
+	la $k0, a.0
+	addiu $t0 $k0 12
+	
+# %25 = load i32, i32* %24
+	lw $t1 0($t0)
+	
+# %26 = add i32 %25, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %26, i32* %24
+	sw $t3 0($t0)
+	
+# %27 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 4
+	la $k0, a.0
+	addiu $t0 $k0 16
+	
+# %28 = load i32, i32* %27
+	lw $t1 0($t0)
+	
+# %29 = add i32 %28, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %29, i32* %27
+	sw $t3 0($t0)
+	
+# %30 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 5
+	la $k0, a.0
+	addiu $t0 $k0 20
+	
+# %31 = load i32, i32* %30
+	lw $t1 0($t0)
+	
+# %32 = add i32 %31, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %32, i32* %30
+	sw $t3 0($t0)
+	
+# %33 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 6
+	la $k0, a.0
+	addiu $t0 $k0 24
+	
+# %34 = load i32, i32* %33
+	lw $t1 0($t0)
+	
+# %35 = add i32 %34, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %35, i32* %33
+	sw $t3 0($t0)
+	
+# %36 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 7
+	la $k0, a.0
+	addiu $t0 $k0 28
+	
+# %37 = load i32, i32* %36
+	lw $t1 0($t0)
+	
+# %38 = add i32 %37, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %38, i32* %36
+	sw $t3 0($t0)
+	
+# %39 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 8
+	la $k0, a.0
+	addiu $t0 $k0 32
+	
+# %40 = load i32, i32* %39
+	lw $t1 0($t0)
+	
+# %41 = add i32 %40, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %41, i32* %39
+	sw $t3 0($t0)
+	
+# %42 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 9
+	la $k0, a.0
+	addiu $t0 $k0 36
+	
+# %43 = load i32, i32* %42
+	lw $t1 0($t0)
+	
+# %44 = add i32 %43, %17
+	addu $t3 $t1 $t5
+	
+# store i32 %44, i32* %42
+	sw $t3 0($t0)
+	
+# move %45, 0
+	li $t0 0
+	
+# br label %main_label0
+
+main_label0:
+	
+# %46 = icmp slt i32 %45, 10
+	slti $t1 $t0 10
+	
+# br i1 %46, label %main_label1, label %main_label2
+	bne $t1 $zero main_label1
+	j main_label2
+
+main_label1:
+	
+# %47 = getelementptr inbounds [10 x i32], [10 x i32]* @a.0, i32 0, i32 %45
+	la $k0, a.0
+	sll $t1 $t0 2
+	addu $t1 $k0 $t1
+	
+# %48 = load i32, i32* %47
+	lw $t3 0($t1)
+	
+# call void @putint(i32 %48)
+	move $a0 $t3
+	li $v0 1
+	syscall
+	
+# %49 = getelementptr inbounds [3 x i8], [3 x i8]* @.str.0, i32 0, i32 0
+	la $k0, _str_0
+	addiu $t1 $k0 0
+	
+# call void @putstr(i8* %49)
+	move $a0 $t1
+	li $v0 4
+	syscall
+	
+# %50 = add i32 %45, 1
+	li $k1 1
+	addu $t1 $t0 $k1
+	
+# move %45, %50
+	move $t0 $t1
+	
+# br label %main_label0
+	j main_label0
+
+main_label2:
+	
+# %52 = getelementptr inbounds [2 x i8], [2 x i8]* @.str.1, i32 0, i32 0
+	la $k0, _str_1
+	addiu $t1 $k0 0
+	
+# call void @putstr(i8* %52)
+	move $a0 $t1
+	li $v0 4
+	syscall
+	
+# call void @putint(i32 %?)
+	move $a0 $t0
+	li $v0 1
+	syscall
+	
+# %53 = getelementptr inbounds [3 x i8], [3 x i8]* @.str.2, i32 0, i32 0
+	la $k0, _str_2
+	addiu $t0 $k0 0
+	
+# call void @putstr(i8* %53)
+	move $a0 $t0
+	li $v0 4
+	syscall
+	
+# call void @putint(i32 %14)
+	move $a0 $t2
+	li $v0 1
+	syscall
+	
+# %54 = getelementptr inbounds [3 x i8], [3 x i8]* @.str.3, i32 0, i32 0
+	la $k0, _str_3
+	addiu $t0 $k0 0
+	
+# call void @putstr(i8* %54)
+	move $a0 $t0
+	li $v0 4
+	syscall
+	
+# call void @putint(i32 -6)
+	li $a0 -6
+	li $v0 1
+	syscall
+	
+# %55 = getelementptr inbounds [2 x i8], [2 x i8]* @.str.4, i32 0, i32 0
+	la $k0, _str_4
+	addiu $t0 $k0 0
+	
+# call void @putstr(i8* %55)
+	move $a0 $t0
+	li $v0 4
+	syscall
+	
+# ret i32 0
+	li $v0 0
+	jr $ra
+
+end:
+	li $v0 10
+	syscall
