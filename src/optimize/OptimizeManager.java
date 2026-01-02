@@ -31,7 +31,7 @@ public class OptimizeManager {
         optimizerList.add(new CfgBuilder());
 
         for (int i = 0; i < 5; i++) {
-            // optimizerList.add(new Ctfe());
+            optimizerList.add(new Ctfe());
             optimizerList.add(new Lvn());
             optimizerList.add(new Gcm());
             optimizerList.add(new RemoveUnReachCode());

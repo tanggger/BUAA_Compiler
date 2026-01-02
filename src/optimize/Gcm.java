@@ -60,17 +60,105 @@ public class Gcm extends Optimizer {
             }
         }
 
-        // 将指令转移到最佳的位置
-        for (Instruction instr : instructions) {
-            if (isPinned(instr))
-                continue;
+        // 使用拓扑排序重建每个基本块的指令序列
+        // 1. 记录初始全局顺序，用于平局决胜
+        Map<Instruction, Integer> originalIndexMap = new HashMap<>();
+        for (int i = 0; i < instructions.size(); i++) {
+            originalIndexMap.put(instructions.get(i), i);
+        }
 
-            IrBasicBlock bestBlock = bestBlockMap.get(instr);
-            if (bestBlock != null && bestBlock != instr.getParentBlock()) {
-                instr.removeFromParent();
-                bestBlock.addInstrBeforeJump(instr);
+        // 2. 将指令按最终归宿块进行分组
+        Map<IrBasicBlock, List<Instruction>> blockToInstrs = new HashMap<>();
+        for (IrBasicBlock bb : function.getBasicBlocks()) {
+            blockToInstrs.put(bb, new ArrayList<>());
+            // Phi 指令在 GCM 中保持不变，直接加入
+            for (Instruction instr : bb.getInstructions()) {
+                if (instr instanceof PhiInstr) {
+                    // Phi 指令不移动
+                }
             }
         }
+
+        for (Instruction instr : instructions) {
+            IrBasicBlock targetBlk = isPinned(instr) ? instr.getParentBlock() : bestBlockMap.get(instr);
+            if (targetBlk != null) {
+                blockToInstrs.get(targetBlk).add(instr);
+            }
+        }
+
+        // 3. 对每个块内的指令进行拓扑排序并重新写回
+        for (IrBasicBlock bb : function.getBasicBlocks()) {
+            List<Instruction> blockList = blockToInstrs.get(bb);
+            if (blockList.isEmpty()) {
+                // 如果块里除了 Phi 和 Terminator 没别的，也要保留原有逻辑
+                continue;
+            }
+
+            // 提取原本的 Phi 指令
+            List<Instruction> phiList = new ArrayList<>();
+            Instruction terminator = null;
+            for (Instruction instr : bb.getInstructions()) {
+                if (instr instanceof PhiInstr)
+                    phiList.add(instr);
+                if (instr.isTerminator())
+                    terminator = instr;
+            }
+
+            // 拓扑排序逻辑
+            List<Instruction> sorted = topoSort(blockList, originalIndexMap);
+
+            // 清空并重新填充基本块的指令列表
+            bb.getInstructions().clear();
+            for (Instruction phi : phiList)
+                bb.addInstruction(phi);
+            for (Instruction instr : sorted) {
+                if (!instr.isTerminator()) {
+                    bb.addInstruction(instr);
+                }
+            }
+            if (terminator != null)
+                bb.addInstruction(terminator);
+        }
+    }
+
+    private List<Instruction> topoSort(List<Instruction> blockList, Map<Instruction, Integer> indexMap) {
+        Set<Instruction> inBlockSet = new HashSet<>(blockList);
+        Map<Instruction, Integer> inDegree = new HashMap<>();
+        for (Instruction instr : blockList) {
+            inDegree.put(instr, 0);
+        }
+
+        for (Instruction instr : blockList) {
+            for (IrValue use : instr.getUseValueList()) {
+                if (use instanceof Instruction useInstr && inBlockSet.contains(useInstr)) {
+                    inDegree.put(instr, inDegree.get(instr) + 1);
+                }
+            }
+        }
+
+        // PriorityQueue 保证在无依赖时，按原始顺序（Index）排列
+        PriorityQueue<Instruction> queue = new PriorityQueue<>(Comparator.comparingInt(indexMap::get));
+        for (Instruction instr : blockList) {
+            if (inDegree.get(instr) == 0) {
+                queue.add(instr);
+            }
+        }
+
+        List<Instruction> result = new ArrayList<>();
+        while (!queue.isEmpty()) {
+            Instruction u = queue.poll();
+            result.add(u);
+
+            for (IrUse useObj : u.getUseList()) {
+                if (useObj.getUser() instanceof Instruction v && inBlockSet.contains(v)) {
+                    inDegree.put(v, inDegree.get(v) - 1);
+                    if (inDegree.get(v) == 0) {
+                        queue.add(v);
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     // 一条指令的最早位置受其操作数的约束，它必须放在所有操作数定义之后的支配树节点上

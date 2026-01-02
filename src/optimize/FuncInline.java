@@ -177,7 +177,7 @@ public class FuncInline extends Optimizer {
             call.modifyAllUsersToNewValue(finalRet);
         }
 
-        call.removeFromParent();
+        call.eraseFromParent();
     }
 
     private Instruction cloneInstruction(Instruction old, Map<IrValue, IrValue> valMap,

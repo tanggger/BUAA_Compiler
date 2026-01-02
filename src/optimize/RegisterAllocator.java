@@ -11,21 +11,43 @@ import java.util.*;
 
 public class RegisterAllocator {
     private final IrFunction irFunction;
-    private final ArrayList<Register> registerSet;                  // 可用的寄存器池
-    private final HashMap<Register, IrValue> registerValueMap;      // 物理寄存器 -> 正占着他的值
-    private final HashMap<IrValue, Register> valueRegisterMap;      // 值 -> 被分配的物理寄存器
+    private final ArrayList<Register> registerSet; // 可用的寄存器池
+    private final HashMap<Register, IrValue> registerValueMap; // 物理寄存器 -> 正占着他的值
+    private final HashMap<IrValue, Register> valueRegisterMap; // 值 -> 被分配的物理寄存器
+    private final HashMap<IrValue, Integer> weightMap; // 变量权重表
 
     public RegisterAllocator(IrFunction irFunction) {
         this.irFunction = irFunction;
         this.registerSet = Register.getUsableRegisters();
         this.registerValueMap = new HashMap<>();
         this.valueRegisterMap = irFunction.getValueRegisterMap();
+        this.weightMap = new HashMap<>();
+        calculateWeights(); // 计算全局权重
+    }
+
+    /**
+     * 计算每个变量的权重：频率 * 10^循环深度
+     */
+    private void calculateWeights() {
+        for (IrBasicBlock block : irFunction.getBasicBlocks()) {
+            int multiplier = (int) Math.pow(10, block.getLoopDepth());
+            for (Instruction instr : block.getInstructions()) {
+                // 定义点的贡献
+                if (instr.defValue()) {
+                    weightMap.put(instr, weightMap.getOrDefault(instr, 0) + multiplier);
+                }
+                // 使用点的贡献
+                for (IrValue use : instr.getUseValueList()) {
+                    weightMap.put(use, weightMap.getOrDefault(use, 0) + multiplier);
+                }
+            }
+        }
     }
 
     public void allocate(IrBasicBlock entryBlock) {
-        HashMap<IrValue, Instruction> lastUseMap = new HashMap<>();     // 记录每一个变量在本个基本块最后一次被使用的时候
-        HashSet<IrValue> defineSet =  new HashSet<>();                  // 本块产生的新的变量
-        HashSet<IrValue> neverUseAfterSet = new HashSet<>();            // 在本块之后不再使用的变量（标记回收）
+        HashMap<IrValue, Instruction> lastUseMap = new HashMap<>(); // 记录每一个变量在本个基本块最后一次被使用的时候
+        HashSet<IrValue> defineSet = new HashSet<>(); // 本块产生的新的变量
+        HashSet<IrValue> neverUseAfterSet = new HashSet<>(); // 在本块之后不再使用的变量（标记回收）
 
         // 找出哪些指令是变量最后一次使用的时机
         recordLastUse(entryBlock, lastUseMap);
@@ -52,7 +74,7 @@ public class RegisterAllocator {
     }
 
     private void allocateOneBlock(IrBasicBlock irBasicBlock, HashMap<IrValue, Instruction> lastUseMap,
-                                    HashSet<IrValue> defineSet, HashSet<IrValue> neverUseAfterSet) {
+            HashSet<IrValue> defineSet, HashSet<IrValue> neverUseAfterSet) {
         for (Instruction instruction : irBasicBlock.getInstructions()) {
             allocateInstruction(instruction, defineSet);
             checkAndFreeRegister(instruction, lastUseMap, neverUseAfterSet);
@@ -60,7 +82,7 @@ public class RegisterAllocator {
     }
 
     private void checkAndFreeRegister(Instruction instruction, HashMap<IrValue, Instruction> lastUseMap,
-                                      HashSet<IrValue> neverUseAfterSet) {
+            HashSet<IrValue> neverUseAfterSet) {
         if (instruction instanceof PhiInstr) {
             return;
         }
@@ -69,7 +91,7 @@ public class RegisterAllocator {
             // 如果这个变量被分配了寄存器 且 当前指令是它在本块的最后一次出场
             // 且该变量不在 out 集合里面
             if (valueRegisterMap.containsKey(usedValue) && lastUseMap.get(usedValue) == instruction &&
-                !instruction.isBlockOutValue(usedValue)) {
+                    !instruction.isBlockOutValue(usedValue)) {
                 registerValueMap.remove(valueRegisterMap.get(usedValue));
                 neverUseAfterSet.add(usedValue);
             }
@@ -82,14 +104,36 @@ public class RegisterAllocator {
             return;
         }
         defineSet.add(instruction);
-        Set<Register> allocatedRegister = registerValueMap.keySet();
 
+        // 优先分配空闲寄存器
         for (Register register : registerSet) {
-            if (!allocatedRegister.contains(register)) {
+            if (!registerValueMap.containsKey(register)) {
                 this.registerValueMap.put(register, instruction);
                 this.valueRegisterMap.put(instruction, register);
-                break;
+                return;
             }
+        }
+
+        // 如果满了，寻找当前寄存器池中权重最低的变量实施“置换”
+        Register minWeightReg = null;
+        int minWeight = weightMap.getOrDefault(instruction, 0); // 只有比当前指令更“咸鱼”的值才会被踢掉
+
+        for (Register reg : registerSet) {
+            IrValue valInReg = registerValueMap.get(reg);
+            int weight = weightMap.getOrDefault(valInReg, 0);
+            if (weight < minWeight) {
+                minWeight = weight;
+                minWeightReg = reg;
+            }
+        }
+
+        // 执行抢占
+        if (minWeightReg != null) {
+            IrValue kickedValue = registerValueMap.get(minWeightReg);
+            this.valueRegisterMap.remove(kickedValue); // 被踢的值将溢出到内存
+
+            this.registerValueMap.put(minWeightReg, instruction);
+            this.valueRegisterMap.put(instruction, minWeightReg);
         }
     }
 
@@ -123,7 +167,7 @@ public class RegisterAllocator {
     }
 
     private void reCoverRegisterValueMap(HashSet<IrValue> defineSet,
-                                         HashSet<IrValue> neverUseAfterSet) {
+            HashSet<IrValue> neverUseAfterSet) {
         for (IrValue value : neverUseAfterSet) {
             if (this.valueRegisterMap.containsKey(value) && !defineSet.contains(value)) {
                 this.registerValueMap.put(this.valueRegisterMap.get(value), value);
