@@ -13,7 +13,17 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 
+/**
+ * 值编号优化 (Value Numbering)
+ * 核心目的：识别并消除冗余计算（公共子表达式消除）以及进行常量折叠。
+ * 本实现涵盖了：
+ * 1. 局部值编号 (LVN)：在单个基本块内。
+ * 2. 全局值编号 (GVN)：通过支配树遍历扩展到整个函数。
+ * 3. 常量折叠 (Constant Folding)：计算操作数均为常量的指令。
+ * 4. 代数恒等式简化 (Algebraic Identity)：利用 x+0=x, x*1=x 等特性。
+ */
 public class Lvn extends Optimizer {
+    // 存储已知表达式 Hash 到对应结果指令的映射
     private final HashMap<String, Instruction> gvnHashMap;
 
     public Lvn() {
@@ -28,19 +38,27 @@ public class Lvn extends Optimizer {
             }
 
             this.gvnHashMap.clear();
+            // 从入口块开始，按照支配树深度优先遍历进行全局值编号
             this.gvnVisit(irFunction.getBasicBlocks().get(0));
         }
     }
 
+    /**
+     * 基于支配树的 GVN 遍历。
+     * 核心逻辑：
+     * 1. 计算当前块的常量折叠和公共子表达式。
+     * 2. 递归处理支配树下的子节点。
+     * 3. 退出当前块时，清理该块新增的记录，确保存储的表达式在当前路径上始终有效。
+     */
     private void gvnVisit(IrBasicBlock block) {
-        // 常量折叠
+        // 第一阶段：常量折叠 (Constant Folding)
         this.foldValue(block);
 
-        // 公共子表达式删除
+        // 第二阶段：公共子表达式删除 (Common Subexpression Elimination)
         HashSet<Instruction> gvnAddInstrSet = new HashSet<>();
         this.foldInstr(block, gvnAddInstrSet);
 
-        // 递归处理所有被当前块直接支配的块
+        // 第三阶段：递归处理所有被当前块直接支配的块（支配树 DFS）
         for (IrBasicBlock dominateBlock : block.getDirectDominateBlocks()) {
             this.gvnVisit(dominateBlock);
         }
@@ -57,6 +75,9 @@ public class Lvn extends Optimizer {
         return instr instanceof AluInstr || instr instanceof CompareInstr || instr instanceof GepInstr;
     }
 
+    /**
+     * 扫描块内指令，执行常量折叠和简单的恒等式替换。
+     */
     // 两个操作数都是常量：foldAluTwoConstant
     // 特殊的代数恒等式：foldAluElseConstant
     private void foldValue(IrBasicBlock block) {
@@ -67,28 +88,34 @@ public class Lvn extends Optimizer {
                     : instr instanceof CompareInstr compareInstr ? this.foldCompare(compareInstr)
                             : instr instanceof ExtendInstr extendInstr ? this.foldExtend(extendInstr)
                                     : instr instanceof TruncInstr truncInstr ? this.foldTrunc(truncInstr) : false;
+            // 如果成功折叠（指令被替换为常量或更简单的操作数），则从块中移除该指令
             if (folded) {
                 iterator.remove();
             }
         }
     }
 
+    /**
+     * 执行值编号 (Value Numbering) 逻辑。
+     */
     private void foldInstr(IrBasicBlock block, HashSet<Instruction> addedInstr) {
         Iterator<Instruction> iterator = block.getInstructions().iterator();
         while (iterator.hasNext()) {
             Instruction instr = iterator.next();
             if (this.canGvnInstr(instr)) {
-                // 获取指令的 hash
+                // 获取指令的 hash (例如 "add_v1_v2")
                 String hash = instr.getGvnHash();
-                // 如果之前有一模一样的指令，把所有用到当前指令的地方都指向之前那条指令的结果
+                // 如果之前计算过完全一致的表达式，则直接使用旧的结果（消除公共子表达式）
                 if (this.gvnHashMap.containsKey(hash)) {
                     instr.modifyAllUsersToNewValue(this.gvnHashMap.get(hash));
                     iterator.remove();
                 } else {
+                    // 记录新表达式
                     this.gvnHashMap.put(hash, instr);
                     addedInstr.add(instr);
                 }
             } else if (instr instanceof MoveInstr moveInstr) {
+                // 处理值拷贝：%2 = move %1 直接将 %2 的用户指向 %1
                 // 如果 %2 = move %1，那么后续所有用到 %2 的地方都可以直接换成 %1
                 IrValue dstValue = moveInstr.getDstValue();
                 IrValue srcValue = moveInstr.getSrcValue();
@@ -97,6 +124,9 @@ public class Lvn extends Optimizer {
         }
     }
 
+    /**
+     * 尝试对算术指令进行折叠。
+     */
     private boolean foldAluInstr(AluInstr aluInstr) {
         IrValue valueL = aluInstr.getOp1();
         IrValue valueR = aluInstr.getOp2();
@@ -107,6 +137,9 @@ public class Lvn extends Optimizer {
         }
     }
 
+    /**
+     * 处理双常量计算（真正意义上的常量折叠）。
+     */
     private boolean foldAluTwoConstant(IrValue valueL, IrValue valueR, AluInstr aluInstr) {
         int numL = Integer.parseInt(valueL.toString());
         int numR = Integer.parseInt(valueR.toString());
@@ -125,6 +158,9 @@ public class Lvn extends Optimizer {
         return true;
     }
 
+    /**
+     * 处理包含非常量的算术简化（代数恒等式）。
+     */
     private boolean foldAluElseConstant(IrValue valueL, IrValue valueR, AluInstr aluInstr) {
         return switch (aluInstr.getAluOp()) {
             case ADD -> this.foldElseAdd(valueL, valueR, aluInstr);
@@ -365,3 +401,38 @@ public class Lvn extends Optimizer {
         return false;
     }
 }
+
+/*
+ * -----------------------------------------------------------------------------
+ * -------------
+ * 期末上机备考：值编号 (LVN/GVN) 与常量折叠实现原理
+ * -----------------------------------------------------------------------------
+ * -------------
+ * 【核心原理】：
+ * 通过给每一个不同的表达式分配一个唯一的“编号”（或 Hash），识别冗余计算。
+ * 如果发现两个表达式的特征表现完全一致（操作符相同且操作数编号相同），则认为
+ * 它们计算的是同一个值。
+ *
+ * 【实现流程】：
+ * 1. 支配树遍历 (GVN 核心)：
+ * - 算法不只是在块内运行，而是沿着支配树深度优先向下走。
+ * - 这样可以保证当计算指令所在的块支配后续块时，后续块可以直接复用该编号的结果。
+ *
+ * 2. 表达式 Hash 化：
+ * - 对 `AluInstr` 等计算指令，利用操作符和操作数的 ID 构造 Hash。
+ * - 在当前作用域内维护一个 `HashMap<String, Instruction>`。
+ * - 匹配成功：执行 `modifyAllUsersToNewValue` 并从指令流中删除当前指令。
+ * - 匹配失败：记录新 Hash。
+ *
+ * 3. 常量折叠 (Constant Folding)：
+ * - 预先执行一步扫描，如果操作数全是 `IrConstantInt`，直接计算结果并替换。
+ *
+ * 4. 代数恒等式 (Algebraic Identity)：
+ * - 处理特殊模式：x+0, x*1, x-x, x*0 等，手动应用数学简化规则。
+ *
+ * 5. 作用域维护：
+ * - 离开一个分支块回溯到支配树上一层时，必须清理该块新增加的 Hash 映射，以保证
+ * 分支 A 里的结果不会错误地被不相关的独立分支 B 引用。
+ * -----------------------------------------------------------------------------
+ * -------------
+ */

@@ -8,6 +8,14 @@ import midend.llvm.value.IrValue;
 
 import java.util.*;
 
+/**
+ * 死代码消除 (Dead Code Elimination, DCE)
+ * 这是一个综合性的清理 Pass，主要包括：
+ * 1. 活跃性分析：基于“逆向标记-清除”算法，只保留对输出（Store, Return, IO）有贡献的指令。
+ * 2. 函数清理：删除从未被调用且无副作用的函数。
+ * 3. 块清理与合并：删除空块或合并单一入口-出口的基本块。
+ * 4. 副作用分析：递归识别哪些函数具有不可消除的副作用。
+ */
 public class RemoveDeadCode extends Optimizer {
     private final HashMap<IrFunction, HashSet<IrFunction>> calleeMap;
     private final HashMap<IrFunction, HashSet<IrFunction>> callerMap;
@@ -22,16 +30,21 @@ public class RemoveDeadCode extends Optimizer {
     @Override
     public void Optimize() {
         boolean finished = false;
+        // 迭代进行优化，因为删除一些指令或块可能会暴露出更多的优化机会
         while (!finished) {
-            this.buildFunctionCallMap();                    // 构建函数调用图，识别副作用函数
-            finished = this.removeUselessFunction();        // 删除从来没有被调用过的函数
-            finished &= this.removeUselessBlock();          // 删除不可达的基本块
-            finished &= this.removeUselessCode();           // 基于活跃性删除无用之令
-            finished &= this.removeUselessPhi();            // 精简单输入的 Phi 指令
-            finished &= this.mergeBlock();                  // 合并只有一个前驱且只有一个后继的块
+            this.buildFunctionCallMap(); // 构建函数调用图，识别副作用函数
+            finished = this.removeUselessFunction(); // 删除从来没有被调用过的函数
+            finished &= this.removeUselessBlock(); // 删除不可达的基本块
+            finished &= this.removeUselessCode(); // 基于活跃性删除无用之令
+            finished &= this.removeUselessPhi(); // 精简单输入的 Phi 指令
+            finished &= this.mergeBlock(); // 合并只有一个前驱且只有一个后继的块
         }
     }
 
+    /**
+     * 分析并构建函数间的调用关系，并识别哪些函数具有外部可见的副作用。
+     * 副作用包括：执行了 IO 操作（如 putint）、修改了全局或堆内存（Store）。
+     */
     private void buildFunctionCallMap() {
         this.calleeMap.clear();
         this.callerMap.clear();
@@ -39,12 +52,17 @@ public class RemoveDeadCode extends Optimizer {
             this.calleeMap.put(irFunction, new HashSet<>());
             this.callerMap.put(irFunction, new HashSet<>());
         }
+        // 从 Main 函数开始递归分析
         this.dfsSideFunction(irModule.getMainFunction(), new HashSet<>());
     }
 
-    // 如果函数调用了 IO 函数 (putint 等)，则标记为 sideEffectFunctions
-    // 如果函数里有 Store 指令 (修改内存)，则标记为 sideEffectFunctions
-    // 如果函数 A 调用了 函数 B，且 B 有副作用，则 A 也有副作用
+    /**
+     * 深度优先搜索，递归判定函数的副作用。
+     * 判定逻辑：
+     * 1. 显式的 IO 指令 (putint, putstr 等) 是副作用。
+     * 2. Store 指令改变内存状态，是副作用。
+     * 3. 如果函数 A 调用了具有副作用的函数 B，则 A 也具有副作用。
+     */
     private void dfsSideFunction(IrFunction visitFunction, HashSet<IrFunction> visited) {
         if (visited.contains(visitFunction)) {
             return;
@@ -78,6 +96,9 @@ public class RemoveDeadCode extends Optimizer {
         }
     }
 
+    /**
+     * 删除那些除了 Main 以外，从未被其他函数调用过的函数。
+     */
     private boolean removeUselessFunction() {
         boolean finished = true;
 
@@ -92,6 +113,9 @@ public class RemoveDeadCode extends Optimizer {
         return finished;
     }
 
+    /**
+     * 移除图中孤立的、没有前驱的基本块（不包括入口块）。
+     */
     private boolean removeUselessBlock() {
         boolean finished = true;
         for (IrFunction irFunction : irModule.getFunctionList()) {
@@ -99,8 +123,9 @@ public class RemoveDeadCode extends Optimizer {
             while (iterator.hasNext()) {
                 IrBasicBlock visitBlock = iterator.next();
 
-                // 如果这个块不是 Entry 块，而且这个基本块没有前驱块，则这个是不可达的基本块
+                // 如果该块不是入口且没有前驱，则不可达
                 if (visitBlock.getPredecessors().isEmpty() && !visitBlock.isEntryBlock()) {
+                    // 同步清理后继块的 Phi 指令依赖
                     for (IrBasicBlock successor : visitBlock.getSuccessors()) {
                         successor.getPredecessors().remove(visitBlock);
                         for (Instruction nextInstr : successor.getInstructions()) {
@@ -111,6 +136,7 @@ public class RemoveDeadCode extends Optimizer {
                             }
                         }
                     }
+                    // 断开该块内指令对他人的所有引用
                     for (Instruction instruction : visitBlock.getInstructions()) {
                         instruction.removeAllValueUse();
                     }
@@ -122,16 +148,21 @@ public class RemoveDeadCode extends Optimizer {
         return finished;
     }
 
-
+    /**
+     * 活跃性驱动的代码消除。
+     * 首先标记所有“关键指令”（必须保留），然后递归标记这些关键指令所依赖的指令。
+     * 最后清除所有未被标记的指令。
+     */
     private boolean removeUselessCode() {
         boolean finished = true;
-        HashSet<Instruction> activeInstrSet = this.getActiveInstrSet();
+        HashSet<Instruction> activeInstrSet = this.getActiveInstrSet(); // Mark 标记阶段
 
         for (IrFunction irFunction : irModule.getFunctionList()) {
             for (IrBasicBlock block : irFunction.getBasicBlocks()) {
                 Iterator<Instruction> iterator = block.getInstructions().iterator();
                 while (iterator.hasNext()) {
                     Instruction instruction = iterator.next();
+                    // Sweep 清除阶段：不在标记集里的指令就是死代码
                     if (!activeInstrSet.contains(instruction)) {
                         instruction.removeAllValueUse();
                         iterator.remove();
@@ -143,10 +174,15 @@ public class RemoveDeadCode extends Optimizer {
         return finished;
     }
 
-    // 关键指令：程序的“出口”或者“副作用”
+    /**
+     * 构建活跃指令集。
+     * 关键指令起点包括：Return, 有副作用的 Call, Store, 以及控制流指令 Jump/Branch。
+     */
     private HashSet<Instruction> getActiveInstrSet() {
         HashSet<Instruction> activeInstrSet = new HashSet<>();
         Stack<Instruction> todoInstrStack = new Stack<>();
+
+        // 1. 查找所有种子指令（种子：必然会被执行且有外部可见性的指令）
         for (IrFunction irFunction : irModule.getFunctionList()) {
             for (IrBasicBlock block : irFunction.getBasicBlocks()) {
                 for (Instruction instruction : block.getInstructions()) {
@@ -156,6 +192,8 @@ public class RemoveDeadCode extends Optimizer {
                 }
             }
         }
+
+        // 2. 递归追踪：如果一条指令是活跃的，那么它所有的操作数对应的定义指令也必须是活跃的
         while (!todoInstrStack.isEmpty()) {
             Instruction instruction = todoInstrStack.pop();
             activeInstrSet.add(instruction);
@@ -174,6 +212,10 @@ public class RemoveDeadCode extends Optimizer {
         return activeInstrSet;
     }
 
+    /**
+     * 判断一条指令是否为“关键指令”。
+     * 这里的控制流指令 (Jump/Branch) 也标记为关键，是为了保留程序的控制结构。
+     */
     private boolean isCriticalInstr(Instruction instruction) {
         return instruction instanceof ReturnInstr ||
                 (instruction instanceof CallInstr callInstr
@@ -183,6 +225,10 @@ public class RemoveDeadCode extends Optimizer {
                 instruction instanceof BranchInstr || instruction instanceof JumpInstr;
     }
 
+    /**
+     * 清理只有一个输入的 Phi 指令。
+     * 如果一个 Phi 只有一个前驱输入，它其实就是一个简单的赋值/引用，可以直接替换掉。
+     */
     private boolean removeUselessPhi() {
         boolean finished = true;
         for (IrFunction irFunction : irModule.getFunctionList()) {
@@ -208,7 +254,9 @@ public class RemoveDeadCode extends Optimizer {
         return finished;
     }
 
-
+    /**
+     * 合并控制流。如果块 A 只能去块 B，且块 B 只有块 A 一个前驱，则将 A 与 B 合并为一个基本块。
+     */
     private boolean mergeBlock() {
         boolean finished = true;
         for (IrFunction irFunction : irModule.getFunctionList()) {
@@ -218,7 +266,7 @@ public class RemoveDeadCode extends Optimizer {
                 if (this.canMergeBlock(block)) {
                     finished = false;
                     IrBasicBlock predecessor = block.getPredecessors().get(0);
-                    predecessor.appendBlock(block);
+                    predecessor.appendBlock(block); // 将子块内容追加到前驱块末尾
                     iterator.remove();
                 }
             }
@@ -244,3 +292,34 @@ public class RemoveDeadCode extends Optimizer {
         return Set.of("getint", "putint", "putch", "putstr").contains(funcName);
     }
 }
+
+/*
+ * -----------------------------------------------------------------------------
+ * -------------
+ * 期末上机备考：死代码消除 (DCE) 实现原理与流程
+ * -----------------------------------------------------------------------------
+ * -------------
+ * 【核心原理】：
+ * 采用类似垃圾回收的“逆向标记-清除（Mark-and-Sweep）”算法。其核心思想是：只有对程序
+ * 外部输出（如内存修改、IO、返回值）有贡献的指令才是活跃的，其余指令皆可删除。
+ *
+ * 【具体实现流程】：
+ * 1. 构建函数调用图与副作用分析：
+ * 递归识别所有具有“副作用”的函数。副作用定义为：包含 IO 调用、修改了全局变量（Store）
+ * 或调用了其他具有副作用的函数。
+ *
+ * 2. 标记阶段（Mark）：
+ * - 将所有“必执行”指令设为种子（如 Store, Return, 有副作用的 Call, 控制流指令）。
+ * - 利用工作表（Worklist/Stack）逆向追踪数据流：如果指令 A 是活跃的，
+ * 则 A 所有的操作数（Operands）对应的定义指令也必须标记为活跃。
+ *
+ * 3. 清除阶段（Sweep）：
+ * - 遍历所有基本块，删除所有未被标记为活跃的指令。
+ *
+ * 4. CFG 简化（清理与合并）：
+ * - 合并只有一个前驱且该前驱只有一个后继的基本块。
+ * - 删除仅包含一个输入的无效 Phi 指令。
+ * - 重复迭代（While 循环）直至没有更多代码可消除。
+ * -----------------------------------------------------------------------------
+ * -------------
+ */

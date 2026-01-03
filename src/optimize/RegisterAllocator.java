@@ -9,12 +9,17 @@ import midend.llvm.value.IrValue;
 
 import java.util.*;
 
+/**
+ * 全局寄存器分配器 (Global Register Allocator)
+ * 采用基于支配树遍历的启发式分配策略。
+ * 核心逻辑：结合循环深度的静态权重分析 + 支配树递归分配 + 寄存器抢占机制。
+ */
 public class RegisterAllocator {
     private final IrFunction irFunction;
-    private final ArrayList<Register> registerSet; // 可用的寄存器池
-    private final HashMap<Register, IrValue> registerValueMap; // 物理寄存器 -> 正占着他的值
-    private final HashMap<IrValue, Register> valueRegisterMap; // 值 -> 被分配的物理寄存器
-    private final HashMap<IrValue, Integer> weightMap; // 变量权重表
+    private final ArrayList<Register> registerSet; // 可用的物理寄存器池
+    private final HashMap<Register, IrValue> registerValueMap; // 物理寄存器 -> 当前保存的 IrValue
+    private final HashMap<IrValue, Register> valueRegisterMap; // IrValue -> 被分配的物理寄存器
+    private final HashMap<IrValue, Integer> weightMap; // 变量权重表（用于溢出判定）
 
     public RegisterAllocator(IrFunction irFunction) {
         this.irFunction = irFunction;
@@ -22,11 +27,12 @@ public class RegisterAllocator {
         this.registerValueMap = new HashMap<>();
         this.valueRegisterMap = irFunction.getValueRegisterMap();
         this.weightMap = new HashMap<>();
-        calculateWeights(); // 计算全局权重
+        calculateWeights(); // 初始化全局权重
     }
 
     /**
      * 计算每个变量的权重：频率 * 10^循环深度
+     * 原理：确保循环体内部的高频变量优先获得寄存器，循环每深一层，权重增加一个数量级。
      */
     private void calculateWeights() {
         for (IrBasicBlock block : irFunction.getBasicBlocks()) {
@@ -44,6 +50,10 @@ public class RegisterAllocator {
         }
     }
 
+    /**
+     * 递归分配入口（顺着支配树向下遍历）
+     * 流程：记录最后一次使用 -> 分配当前块 -> 递归支配子块 -> 回溯状态
+     */
     public void allocate(IrBasicBlock entryBlock) {
         HashMap<IrValue, Instruction> lastUseMap = new HashMap<>(); // 记录每一个变量在本个基本块最后一次被使用的时候
         HashSet<IrValue> defineSet = new HashSet<>(); // 本块产生的新的变量
@@ -65,6 +75,9 @@ public class RegisterAllocator {
         reCoverRegisterValueMap(defineSet, neverUseAfterSet);
     }
 
+    /**
+     * 记录变量在块内的最后一次使用位置，用于局部寄存器释放。
+     */
     private void recordLastUse(IrBasicBlock irBasicBlock, HashMap<IrValue, Instruction> lastUseMap) {
         for (Instruction instruction : irBasicBlock.getInstructions()) {
             for (IrValue useValue : instruction.getUseValueList()) {
@@ -73,6 +86,9 @@ public class RegisterAllocator {
         }
     }
 
+    /**
+     * 按顺序处理块内每一条指令。
+     */
     private void allocateOneBlock(IrBasicBlock irBasicBlock, HashMap<IrValue, Instruction> lastUseMap,
             HashSet<IrValue> defineSet, HashSet<IrValue> neverUseAfterSet) {
         for (Instruction instruction : irBasicBlock.getInstructions()) {
@@ -81,6 +97,9 @@ public class RegisterAllocator {
         }
     }
 
+    /**
+     * 活跃区间检查：如果一个变量在当前指令用完且不再流出到后继块，则立即释放其余寄存器。
+     */
     private void checkAndFreeRegister(Instruction instruction, HashMap<IrValue, Instruction> lastUseMap,
             HashSet<IrValue> neverUseAfterSet) {
         if (instruction instanceof PhiInstr) {
@@ -98,6 +117,11 @@ public class RegisterAllocator {
         }
     }
 
+    /**
+     * 核心分配逻辑：
+     * 1. 优先找空位。
+     * 2. 若无空位，则比较权重，踢出最咸鱼（权重最低）的一个变量到内存。
+     */
     private void allocateInstruction(Instruction instruction, HashSet<IrValue> defineSet) {
         // 如果是不产生值的指令，直接跳过
         if (!instruction.defValue()) {
@@ -137,6 +161,10 @@ public class RegisterAllocator {
         }
     }
 
+    /**
+     * 处理支配子块：
+     * 若父块传下的寄存器值在子块入口不活跃，暂存该映射并释放寄存器，提升子块利用率。
+     */
     private void allocateChildBlock(IrBasicBlock visitBlock) {
         HashMap<Register, IrValue> bufferMap = new HashMap<>();
         Set<Register> registerSet = new HashSet<>(registerValueMap.keySet());
@@ -158,6 +186,9 @@ public class RegisterAllocator {
         }
     }
 
+    /**
+     * 回溯：离开该基本块对应的支配分枝时，物理回收该块内定义的所有寄存器，维持递归一致性。
+     */
     private void freeDefineValueRegister(HashSet<IrValue> defineSet) {
         for (IrValue value : defineSet) {
             if (this.valueRegisterMap.containsKey(value) && defineSet.contains(value)) {
@@ -166,6 +197,9 @@ public class RegisterAllocator {
         }
     }
 
+    /**
+     * 回溯：恢复在该块内因为生命周期结束而被暂时从 Map 剔除的映射关系，供支配树的其他分支使用。
+     */
     private void reCoverRegisterValueMap(HashSet<IrValue> defineSet,
             HashSet<IrValue> neverUseAfterSet) {
         for (IrValue value : neverUseAfterSet) {
@@ -175,3 +209,37 @@ public class RegisterAllocator {
         }
     }
 }
+
+/*
+ * -----------------------------------------------------------------------------
+ * -------------
+ * 期末上机备考：寄存器分配 (Register Allocation) 实现原理与流程
+ * -----------------------------------------------------------------------------
+ * -------------
+ * 【核心原理】：
+ * 本分配器采用的是基于“支配树遍历”的全局寄存器分配策略。它结合了局部生存期分析与
+ * 启发式权重方案，在不构建复杂冲突图的前提下，实现了较优的寄存器分配效果。
+ *
+ * 【实现流程】：
+ * 1. 静态权重分析（Heuristic Weighting）：
+ * - 维护一个权重表。变量权重 = 出现频率 * (10 ^ 循环深度)。
+ * - 目的：确保循环体内部的高频变量优先获得寄存器，减少高开销的访存指令。
+ *
+ * 2. 支配树递归分配（Dominance Tree Traversal）：
+ * - 顺着支配树向下传递寄存器状态。由于支配节点定义的值在子块中通常是活跃的，
+ * 这种分配顺序能够最大化寄存器的跨块复用。
+ *
+ * 3. 活跃区间与局部回收（Liveness-based Recovery）：
+ * - 在基本块内部，通过记录变量的最后一次使用（Last Use）及时释放寄存器。
+ * - 在切换支配树分支时，利用活跃性分析结果清理非 Live-In 的变量，为支路腾出空间。
+ *
+ * 4. 冲突抢占机制（Spilling/Preemption）：
+ * - 当物理寄存器满且有新变量定义时，比较权重。
+ * - 若池中存在更低权重的变量，则强行“踢出”（溢出到内存），供当前变量使用。
+ *
+ * 5. 递归回溯与状态恢复：
+ * - 在支配树回溯（离开子树）时，利用 defineSet 和 neverUseAfterSet 撤销当前块的影响，
+ * 将 Map 恢复到父节点的原始状态，确保分配逻辑的正确性。
+ * -----------------------------------------------------------------------------
+ * -------------
+ */
