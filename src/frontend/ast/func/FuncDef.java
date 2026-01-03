@@ -12,8 +12,6 @@ import frontend.ast.Node;
 import frontend.ast.SyntaxType;
 import frontend.ast.stmt.Block;
 
-import java.util.List;
-
 /**
  * FuncDef → FuncType Ident '(' [FuncFParams] ')' Block
  */

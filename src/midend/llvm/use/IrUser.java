@@ -4,7 +4,6 @@ import midend.llvm.type.IrType;
 import midend.llvm.value.IrValue;
 
 import java.util.ArrayList;
-import java.util.List;
 
 public class IrUser extends IrValue {
     protected ArrayList<IrValue> irUseValueList;

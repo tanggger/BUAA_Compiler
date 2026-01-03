@@ -5,7 +5,6 @@ import backend.mips.Register;
 import backend.mips.assembly.MipsAlu;
 import backend.mips.assembly.MipsLsu;
 import midend.llvm.type.IrArrayType;
-import midend.llvm.type.IrBaseType;
 import midend.llvm.type.IrPointerType;
 import midend.llvm.type.IrType;
 import midend.llvm.value.IrValue;

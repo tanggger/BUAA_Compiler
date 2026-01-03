@@ -1,6 +1,5 @@
 package backend.mips.assembly;
 
-import backend.mips.MipsBuilder;
 import backend.mips.Register;
 
 public class MipsAlu extends MipsAssembly {

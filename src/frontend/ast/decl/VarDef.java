@@ -2,7 +2,6 @@ package frontend.ast.decl;
 
 import error.ErrorType;
 import frontend.parser.Parser;
-import midend.symbol.Symbol;
 import midend.symbol.SymbolTable;
 import midend.symbol.ValueSymbol;
 import frontend.lexer.Token;

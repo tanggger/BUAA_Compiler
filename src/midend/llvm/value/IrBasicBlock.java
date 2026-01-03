@@ -1,7 +1,6 @@
 package midend.llvm.value;
 
 import backend.mips.assembly.MipsLabel;
-import midend.IrBuilder;
 import midend.llvm.instr.BranchInstr;
 import midend.llvm.instr.Instruction;
 import midend.llvm.instr.JumpInstr;

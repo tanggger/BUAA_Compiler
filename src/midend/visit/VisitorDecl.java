@@ -29,10 +29,16 @@ public class VisitorDecl {
         this.coordinator = coordinator;
     }
 
+    /**
+     * 对应文法：CompUnit → {Decl} {FuncDef} MainFuncDef
+     * 作用：作为生成 IR 的总入口，依次处理全局声明（常量/变量）和各个函数定义
+     */
     public void visitCompUnit(CompUnit compUnit) {
         List<Node> decls = compUnit.getDecls();
 
+        // 处理全局声明项
         for (Node decl : decls) {
+            // 对应推导式：Dec1 → ConstDec1 | VarDec1
             if (decl instanceof ConstDecl) {
                 visitConstDecl((ConstDecl) decl);
             } else if (decl instanceof VarDecl) {
@@ -40,11 +46,13 @@ public class VisitorDecl {
             }
         }
 
+        // 处理各个非主函数定义：FuncDef → FuncType Ident '(' [FuncFParams] ')' Block
         List<FuncDef> funcDefs = compUnit.getFuncDefs();
         for (FuncDef funcDef : funcDefs) {
             coordinator.getFuncDefVisitor().visitFuncDef(funcDef);
         }
 
+        // 处理主函数定义：MainFuncDef → 'int' 'main' '(' ')' Block
         MainFuncDef mainFunc = compUnit.getMainFuncDef();
         if (mainFunc != null) {
             coordinator.getFuncDefVisitor().visitMainFuncDef(mainFunc);
@@ -78,17 +86,24 @@ public class VisitorDecl {
         }
     }
 
+    /**
+     * 对应文法：ConstDef → Ident [ '[' ConstExp ']' ] '=' ConstInitVal
+     * 作用：处理全局常量定义。根据 SysY 要求，常量必须在编译时求值。
+     */
     private void visitConstDef(ConstDef constDef) {
         ValueSymbol symbol = constDef.getSymbol();
         String varName = symbol.getSymbolName();
 
         boolean isArray = symbol.isArray();
         if (isArray) {
+            // 处理全局常量数组
             int arraySize = symbol.getArraySize();
             IrArrayType arrayType = new IrArrayType(arraySize, IrBaseType.INT32);
             ConstInitVal initVal = symbol.getConstInitVal();
+            // 编译时求出整个数组的常量值
             IrConstantArray initArray = evaluateConstArrayInitVal(initVal, arrayType);
 
+            // 在 IR Module 的全局区分配该数组空间
             IrGlobalValue globalArray = builder.createGlobalValue(
                     coordinator.getModule(),
                     arrayType,
@@ -97,11 +112,14 @@ public class VisitorDecl {
                     true);
             symbol.setIrValue(globalArray);
         } else {
+            // 处理全局单值常量
             ConstInitVal initVal = symbol.getConstInitVal();
+            // 调用符号表的 calculate 进行编译期求值 (CTFE)
             int value = initVal.calculate();
 
             IrConstantInt initConst = builder.createConstantInt32(value);
 
+            // 在全局区分配内存，标记为常量 (true)
             IrGlobalValue globalVar = builder.createGlobalValue(
                     coordinator.getModule(),
                     IrBaseType.INT32,
@@ -112,20 +130,28 @@ public class VisitorDecl {
         }
     }
 
+    /**
+     * 对应文法：VarDef → Ident [ '[' ConstExp ']' ] | Ident [ '[' ConstExp ']' ] '='
+     * InitVal
+     * 作用：处理全局普通变量定义。
+     */
     private void visitGlobalVarDef(VarDef varDef, boolean isStatic) {
         ValueSymbol symbol = varDef.getSymbol();
         String varName = symbol.getSymbolName();
 
         boolean isArray = symbol.isArray();
         if (isArray) {
+            // 全局变量数组
             int arraySize = symbol.getArraySize();
             IrArrayType arrayType = new IrArrayType(arraySize, IrBaseType.INT32);
 
             IrConstantArray initArray;
             if (symbol.hasInitVal()) {
+                // 如果有初始值，进行求值
                 InitVal initVal = symbol.getInitVal();
                 initArray = evaluateArrayInitVal(initVal, arrayType);
             } else {
+                // 如果没有初始值，根据语义要求填充 0 (ZeroInitializer)
                 initArray = builder.createZeroInitializer(arrayType);
             }
 
@@ -138,12 +164,14 @@ public class VisitorDecl {
                     isStatic);
             symbol.setIrValue(globalArray);
         } else {
+            // 全局单值变量
             IrConstantInt initConst;
             if (symbol.hasInitVal()) {
                 InitVal initVal = symbol.getInitVal();
                 int value = initVal.calculate();
                 initConst = builder.createConstantInt32(value);
             } else {
+                // 无初始值的全局变量默认为 0
                 initConst = builder.createConstantInt32(0);
             }
 
@@ -165,10 +193,15 @@ public class VisitorDecl {
         }
     }
 
+    /**
+     * 作用：处理局部静态变量（static）。
+     * 虽然在 Stmt 内部定义，但在 IR 层面上，它们被放在全局存储区，且具有唯一命名后缀
+     */
     private void visitLocalStaticVarDef(VarDef varDef) {
         ValueSymbol symbol = varDef.getSymbol();
         String varName = symbol.getSymbolName();
 
+        // 构造全局唯一的 LLVM 标识符，格式为：函数名.变量名.计数器
         String globalName = coordinator.getCurrentFunction().getName() + "." + varName;
 
         boolean isArray = symbol.isArray();
@@ -181,6 +214,7 @@ public class VisitorDecl {
                 InitVal initVal = symbol.getInitVal();
                 initArray = evaluateArrayInitVal(initVal, arrayType);
             } else {
+                // 局部静态变量未初始化时也必须默认为 0
                 initArray = builder.createZeroInitializer(arrayType);
             }
             IrGlobalValue staticArray = builder.createGlobalValue(

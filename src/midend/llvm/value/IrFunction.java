@@ -2,11 +2,7 @@ package midend.llvm.value;
 
 import backend.mips.MipsBuilder;
 import backend.mips.Register;
-import backend.mips.assembly.MipsAlu;
 import backend.mips.assembly.MipsLabel;
-import backend.mips.assembly.MipsLsu;
-import backend.mips.assembly.MipsType;
-import backend.mips.assembly.fake.MarsMove;
 import midend.llvm.instr.CallInstr;
 import midend.llvm.instr.Instruction;
 import midend.llvm.type.IrType;
@@ -168,11 +164,6 @@ public class IrFunction extends IrValue {
             }
             block.toMips();
         }
-    }
-
-    private void generatePrologue() {
-        new MipsAlu(MipsAlu.AluType.ADDIU, Register.SP, Register.SP, -4);
-        new MipsLsu(MipsLsu.LsuType.SW, Register.RA, Register.SP, 0);
     }
 
     private void handleParameters() {

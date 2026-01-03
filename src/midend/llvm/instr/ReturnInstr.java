@@ -2,9 +2,7 @@ package midend.llvm.instr;
 
 import backend.mips.MipsBuilder;
 import backend.mips.Register;
-import backend.mips.assembly.MipsAlu;
 import backend.mips.assembly.MipsJump;
-import backend.mips.assembly.MipsLsu;
 import backend.mips.assembly.fake.MarsMove;
 import midend.llvm.type.IrBaseType;
 import midend.llvm.value.IrValue;

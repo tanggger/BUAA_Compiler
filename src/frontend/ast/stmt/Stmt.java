@@ -59,7 +59,7 @@ public class Stmt extends Node {
     public Stmt(StmtType type) {
         this.type = type;
     }
-    
+
     // constructor for break and continue
     public Stmt(StmtType type, Token keywordToken) {
         this.type = type;
@@ -82,6 +82,7 @@ public class Stmt extends Node {
         this.type = StmtType.EXP_STMT;
         this.exp = exp;
     }
+
     private Stmt(Exp exp, Token returnToken) {
         this.type = StmtType.RETURN;
         this.exp = exp;
@@ -103,15 +104,15 @@ public class Stmt extends Node {
     }
 
     // constructor for 'for' Stmt
-    private Stmt(ForStmt forStmt1, Cond cond, ForStmt forStmt2, Stmt loopBody) {
+    private Stmt(ForStmt forStmt1, Cond forCond, ForStmt forStmt2, Stmt loopBody) {
         this.type = StmtType.FOR;
         this.forStmt1 = forStmt1;
-        this.cond = cond;
+        this.forCond = forCond;
         this.forStmt2 = forStmt2;
         this.loopBody = loopBody;
     }
 
-    //constructor for printf Stmt
+    // constructor for printf Stmt
     private Stmt(Token formatString, List<Exp> printfExps) {
         this.type = StmtType.PRINTF;
         this.formatString = formatString;
@@ -168,6 +169,10 @@ public class Stmt extends Node {
 
     public Stmt getLoopBody() {
         return loopBody;
+    }
+
+    public Cond getForCond() {
+        return forCond;
     }
 
     public static Stmt parse(Parser parser) {
@@ -352,8 +357,8 @@ public class Stmt extends Node {
         if (forStmt1 != null) {
             forStmt1.visit();
         }
-        if (cond != null) {
-            cond.visit();
+        if (forCond != null) {
+            forCond.visit();
         }
         if (forStmt2 != null) {
             forStmt2.visit();

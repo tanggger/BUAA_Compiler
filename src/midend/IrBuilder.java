@@ -6,7 +6,6 @@ import midend.llvm.constant.IrConstantArray;
 import midend.llvm.constant.IrConstantInt;
 import midend.llvm.constant.IrConstantString;
 import midend.llvm.instr.*;
-import midend.llvm.instr.phi.PhiInstr;
 import midend.llvm.type.IrArrayType;
 import midend.llvm.type.IrBaseType;
 import midend.llvm.type.IrPointerType;
@@ -109,14 +108,15 @@ public class IrBuilder {
         return instr;
     }
 
-    public CompareInstr createCompare(IrBasicBlock block, CompareInstr.IcmpCond op, IrValue op1, IrValue op2, String name) {
+    public CompareInstr createCompare(IrBasicBlock block, CompareInstr.IcmpCond op, IrValue op1, IrValue op2,
+            String name) {
         CompareInstr instr = new CompareInstr(op, op1, op2, name);
         block.addInstruction(instr);
         return instr;
     }
 
     public CompareInstr createIcmp(IrBasicBlock block, CompareInstr.IcmpCond cond,
-                                   IrValue op1, IrValue op2, String name) {
+            IrValue op1, IrValue op2, String name) {
         CompareInstr instr = new CompareInstr(cond, op1, op2, name);
         block.addInstruction(instr);
         return instr;
@@ -135,7 +135,7 @@ public class IrBuilder {
     }
 
     public BranchInstr createBranch(IrBasicBlock block, IrValue cond,
-                                    IrBasicBlock trueBlock, IrBasicBlock falseBlock) {
+            IrBasicBlock trueBlock, IrBasicBlock falseBlock) {
         BranchInstr instr = new BranchInstr(cond, trueBlock, falseBlock, null);
         block.addInstruction(instr);
         block.addSuccessor(trueBlock);
@@ -172,7 +172,7 @@ public class IrBuilder {
     }
 
     public IrGlobalValue createGlobalValue(IrModule module, IrType type, String name,
-                                           IrConstant initValue, boolean isConst, boolean isInternal) {
+            IrConstant initValue, boolean isConst, boolean isInternal) {
         IrGlobalValue globalValue = new IrGlobalValue(type, name, initValue, isConst);
         globalValue.setInternal(isInternal);
         module.addGlobalValue(globalValue);
@@ -180,7 +180,7 @@ public class IrBuilder {
     }
 
     public IrGlobalValue createGlobalValue(IrModule module, IrType type, String name,
-                                           IrConstant initValue, boolean isConst) {
+            IrConstant initValue, boolean isConst) {
         return createGlobalValue(module, type, name, initValue, isConst, false);
     }
 

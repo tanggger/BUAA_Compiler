@@ -1,6 +1,5 @@
 package util;
 
-import backend.*;
 import backend.mips.MipsModule;
 import backend.mips.assembly.MipsAssembly;
 import backend.mips.assembly.MipsMdu;

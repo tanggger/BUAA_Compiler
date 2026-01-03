@@ -6,8 +6,6 @@ import backend.mips.assembly.data.MipsWord;
 import midend.llvm.constant.IrConstant;
 import midend.llvm.constant.IrConstantArray;
 import midend.llvm.constant.IrConstantInt;
-import midend.llvm.constant.IrConstantString;
-import midend.llvm.instr.Instruction;
 import midend.llvm.type.IrArrayType;
 import midend.llvm.type.IrBaseType;
 import midend.llvm.type.IrPointerType;
