@@ -36,3 +36,6 @@ bin/
 # OS Specific
 Thumbs.db
 .DS_Store
+
+# Project Specific
+references/
