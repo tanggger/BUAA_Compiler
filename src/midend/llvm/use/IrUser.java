@@ -38,14 +38,15 @@ public class IrUser extends IrValue {
     }
 
     public void removeAllValueUse() {
+        // 通知我使用的那些值，我不再使用它们了
         for (IrValue useValue : this.irUseValueList) {
             useValue.deleteUser(this);
         }
         this.irUseValueList.clear();
 
-        for (IrUse irUse : this.irUseList) {
-            irUse.getUser().irUseValueList.remove(this);
-        }
+        // 仅清除使用列表，不要直接修改其他用户的 irUseValueList
+        // 原来的代码 irUse.getUser().irUseValueList.remove(this) 是错误的，
+        // 会导致其他指令（如 CompareInstr）丢失操作数
         this.irUseList.clear();
     }
 

@@ -143,9 +143,24 @@ public class FuncInline extends Optimizer {
         caller.getBasicBlocks().addAll(caller.getBasicBlocks().indexOf(splitBlock), newBlocks);
 
         // 步骤 5：克隆指令逻辑
+        // 5.1 首先将被调函数中的所有 alloca 提取并克隆到调用者的入口块
+        for (IrBasicBlock oldBB : callee.getBasicBlocks()) {
+            for (Instruction oldInstr : oldBB.getInstructions()) {
+                if (oldInstr instanceof AllocateInstr alloca) {
+                    AllocateInstr newAlloca = new AllocateInstr(alloca.getAllocatedType(), alloca.getName() + "_inl");
+                    caller.getEntryBlock().insertInstruction(0, newAlloca);
+                    valueMap.put(alloca, newAlloca);
+                }
+            }
+        }
+
+        // 5.2 克隆其余非 alloca 指令
         for (IrBasicBlock oldBB : callee.getBasicBlocks()) {
             IrBasicBlock newBB = blockMap.get(oldBB);
             for (Instruction oldInstr : oldBB.getInstructions()) {
+                if (oldInstr instanceof AllocateInstr) {
+                    continue; // 已经在上面处理过了
+                }
                 Instruction newInstr = cloneInstruction(oldInstr, valueMap, blockMap);
                 newBB.addInstruction(newInstr);
                 valueMap.put(oldInstr, newInstr);
