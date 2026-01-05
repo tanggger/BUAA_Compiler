@@ -123,8 +123,12 @@ public class LVal extends Exp {
         if (this.exp != null) {
             int index = this.exp.calculate();
             List<ConstExp> values = constInitVal.getValues();
-            if (index >= 0 && index < values.size()) {
-                return values.get(index).calculate();
+            int arraySize = valueSymbol.getArraySize();
+            if (index >= 0 && index < arraySize) {
+                if (index < values.size()) {
+                    return values.get(index).calculate();
+                }
+                return 0;
             } else {
                 throw new RuntimeException("Index out of bounds");
             }

@@ -141,11 +141,21 @@ public class AluInstr extends Instruction {
                     return;
                 } else if (val > 0 && (val & (val - 1)) == 0) {
                     int power = Integer.numberOfTrailingZeros(val);
+                    Register regTemp = Register.V1; // 使用 $v1 避开栈模式下的 $k0 冲突
                     this.loadValueToRegister(op1, regL);
-                    new MipsAlu(MipsAlu.AluType.SRA, Register.K0, regL, 31);
-                    new MipsAlu(MipsAlu.AluType.SRL, Register.K0, Register.K0, 32 - power);
-                    new MipsAlu(MipsAlu.AluType.ADDU, Register.K0, regL, Register.K0);
-                    new MipsAlu(MipsAlu.AluType.SRA, regResult, Register.K0, power);
+
+                    // 原有冲突逻辑已注释
+                    // new MipsAlu(MipsAlu.AluType.SRA, Register.K0, regL, 31);
+                    // new MipsAlu(MipsAlu.AluType.SRL, Register.K0, Register.K0, 32 - power);
+                    // new MipsAlu(MipsAlu.AluType.ADDU, Register.K0, regL, Register.K0);
+                    // new MipsAlu(MipsAlu.AluType.SRA, regResult, Register.K0, power);
+
+                    // 修正后的逻辑：使用 regTemp 存放符号修正量
+                    new MipsAlu(MipsAlu.AluType.SRA, regTemp, regL, 31);
+                    new MipsAlu(MipsAlu.AluType.SRL, regTemp, regTemp, 32 - power);
+                    new MipsAlu(MipsAlu.AluType.ADDU, regTemp, regL, regTemp);
+                    new MipsAlu(MipsAlu.AluType.SRA, regResult, regTemp, power);
+
                     this.saveResult(this, regResult);
                     return;
                 } else if (val != 0) {
@@ -233,24 +243,33 @@ public class AluInstr extends Instruction {
     private void optimizeConstRem(Register regL, Register regResult, IrValue op1, int val) {
         int d = val;
         Register regQ = Register.K1;
+        Register regTemp = Register.V1; // 使用 $v1 作为辅助临时寄存器，防止踩坏 regL ($k0)
 
         if (d > 0 && (d & (d - 1)) == 0) {
             int power = Integer.numberOfTrailingZeros(d);
             this.loadValueToRegister(op1, regL);
-            new MipsAlu(MipsAlu.AluType.SRA, Register.K0, regL, 31);
-            new MipsAlu(MipsAlu.AluType.SRL, Register.K0, Register.K0, 32 - power);
-            new MipsAlu(MipsAlu.AluType.ADDU, Register.K0, regL, Register.K0);
-            new MipsAlu(MipsAlu.AluType.SRA, regQ, Register.K0, power);
+            // new MipsAlu(MipsAlu.AluType.SRA, Register.K0, regL, 31);
+            // new MipsAlu(MipsAlu.AluType.SRL, Register.K0, Register.K0, 32 - power);
+            // new MipsAlu(MipsAlu.AluType.ADDU, Register.K0, regL, Register.K0);
+            // new MipsAlu(MipsAlu.AluType.SRA, regQ, Register.K0, power);
+            new MipsAlu(MipsAlu.AluType.SRA, regTemp, regL, 31);
+            new MipsAlu(MipsAlu.AluType.SRL, regTemp, regTemp, 32 - power);
+            new MipsAlu(MipsAlu.AluType.ADDU, regTemp, regL, regTemp);
+            new MipsAlu(MipsAlu.AluType.SRA, regQ, regTemp, power);
 
             new MipsAlu(MipsAlu.AluType.SLL, regQ, regQ, power);
             new MipsAlu(MipsAlu.AluType.SUBU, regResult, regL, regQ);
         } else {
             optimizeConstDiv(regL, regQ, op1, d);
             this.loadValueToRegister(op1, regL);
-            new backend.mips.assembly.fake.MarsLi(Register.K0, d);
-            new MipsMdu(MipsMdu.MduType.MULT, regQ, Register.K0);
-            new MipsMdu(MipsMdu.MduType.MFLO, Register.K0);
-            new MipsAlu(MipsAlu.AluType.SUBU, regResult, regL, Register.K0);
+            // new backend.mips.assembly.fake.MarsLi(Register.K0, d);
+            // new MipsMdu(MipsMdu.MduType.MULT, regQ, Register.K0);
+            // new MipsMdu(MipsMdu.MduType.MFLO, Register.K0);
+            // new MipsAlu(MipsAlu.AluType.SUBU, regResult, regL, Register.K0);
+            new backend.mips.assembly.fake.MarsLi(regTemp, d);
+            new MipsMdu(MipsMdu.MduType.MULT, regQ, regTemp);
+            new MipsMdu(MipsMdu.MduType.MFLO, regTemp);
+            new MipsAlu(MipsAlu.AluType.SUBU, regResult, regL, regTemp);
         }
         this.saveResult(this, regResult);
     }

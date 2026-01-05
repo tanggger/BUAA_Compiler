@@ -281,7 +281,8 @@ public class Stmt extends Node {
                 tokenType == TokenType.IDENFR ||
                 tokenType == TokenType.INTCON ||
                 tokenType == TokenType.PLUS ||
-                tokenType == TokenType.MINU;
+                tokenType == TokenType.MINU ||
+                tokenType == TokenType.NOT;
     }
 
     @Override

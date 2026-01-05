@@ -89,7 +89,8 @@ public class SymbolTable {
             }
             table = table.fatherTable;
         }
-        throw new RuntimeException("cannot find symbol with name " + symbolName);
+        // 找不到时返回 null，让调用者处理
+        return null;
     }
 
     public static Symbol getSymbolGlobal(String symbolName, LVal lVal) {
@@ -107,7 +108,8 @@ public class SymbolTable {
             }
             table = table.fatherTable;
         }
-        throw new RuntimeException("cannot find symbol with name " + symbolName);
+        // 找不到时返回 null（错误已在语义检查阶段记录）
+        return null;
     }
 
     public static Symbol getSymbolWithErrorCheck(String symbolName, int line) {
