@@ -1,0 +1,9 @@
+int fib(int n) {
+    if (n <= 1) return n;
+    return fib(n - 1) + fib(n - 2);
+}
+int main() {
+    int a = fib(20), b = fib(18);
+    printf("%d\n", a + b);
+    return 0;
+}

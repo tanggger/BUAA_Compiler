@@ -1,6 +1,7 @@
 package optimize;
 
 import midend.llvm.instr.Instruction;
+import midend.llvm.instr.MoveInstr;
 import midend.llvm.instr.phi.PhiInstr;
 import midend.llvm.value.*;
 
@@ -54,6 +55,13 @@ public class ActiveAnalysis extends Optimizer {
 
                 // 2. 遍历所有指令，更新 def 和 use 集合
                 for (Instruction instruction : block.getInstructions()) {
+                    if (instruction instanceof MoveInstr move) {
+                        if (!defSet.contains(move.getSrcValue())) {
+                            useSet.add(move.getSrcValue());
+                        }
+                        defSet.add(move.getDstValue());
+                        continue;
+                    }
                     // 如果指令引用了一个值，且该值还没在这个块里被定义过 (NotIn defSet)
                     // 则这个值就是“先引用后定义”的，属于该块的输入依赖，加入 useSet
                     for (IrValue useValue : instruction.getUseValueList()) {

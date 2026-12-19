@@ -1,6 +1,7 @@
 package midend.llvm.instr;
 
 import backend.mips.Register;
+import backend.mips.MipsBuilder;
 import backend.mips.assembly.MipsCompare;
 import midend.llvm.constant.IrConstantInt;
 import midend.llvm.type.IrBaseType;
@@ -90,6 +91,11 @@ public class CompareInstr extends Instruction {
     @Override
     public void toMips() {
         super.toMips();
+        if (MipsBuilder.isOptimized() && getUseList().size() == 1
+                && getUseList().get(0).getUser() instanceof BranchInstr branch
+                && branch.canFuse(this)) {
+            return;
+        }
 
         IrValue valueL = this.getOp1();
         IrValue valueR = this.getOp2();

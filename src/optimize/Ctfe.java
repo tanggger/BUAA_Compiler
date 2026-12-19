@@ -202,8 +202,21 @@ public class Ctfe extends Optimizer {
 
         // 3. 执行控制流循环
         while (true) {
+            // 同一基本块的 Phi 必须同时读取前驱块的值，再一起写入结果。
+            Map<IrValue, Object> phiValues = new HashMap<>();
             for (Instruction instr : currentBB.getInstructions()) {
-                if (instr instanceof AluInstr alu) {
+                if (!(instr instanceof PhiInstr phi)) {
+                    break;
+                }
+                IrValue incoming = phi.getValue(prevBB);
+                phiValues.put(phi, valueMap.containsKey(incoming) ? valueMap.get(incoming) : getInt(incoming, valueMap));
+            }
+            valueMap.putAll(phiValues);
+
+            for (Instruction instr : currentBB.getInstructions()) {
+                if (instr instanceof PhiInstr) {
+                    continue;
+                } else if (instr instanceof AluInstr alu) {
                     // 模拟算术运算
                     int v1 = getInt(alu.getOp1(), valueMap);
                     int v2 = getInt(alu.getOp2(), valueMap);
@@ -236,10 +249,6 @@ public class Ctfe extends Optimizer {
                         case SLE -> (v1 <= v2);
                     };
                     valueMap.put(cmp, res ? 1 : 0);
-                } else if (instr instanceof PhiInstr phi) {
-                    // 模拟 Phi 节点：根据“上一次停留的基本块”选择对应的值
-                    IrValue phiVal = phi.getValue(prevBB);
-                    valueMap.put(phi, valueMap.containsKey(phiVal) ? valueMap.get(phiVal) : getInt(phiVal, valueMap));
                 } else if (instr instanceof AllocateInstr alloca) {
                     // 模拟栈空间分配
                     int size = 1;

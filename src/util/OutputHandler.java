@@ -7,6 +7,8 @@ import error.Error;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 @SuppressWarnings({ "CallToPrintStackTrace" })
@@ -75,10 +77,15 @@ public class OutputHandler {
     }
 
     private static void writeToFile(String filePath, String content) {
-        try (FileOutputStream fos = new FileOutputStream(filePath)) {
+        Path outputPath = Path.of(filePath);
+        Path outputDirectory = Path.of("outputs");
+        if (outputPath.getParent() == null && Files.isDirectory(outputDirectory)) {
+            outputPath = outputDirectory.resolve(outputPath);
+        }
+        try (FileOutputStream fos = new FileOutputStream(outputPath.toFile())) {
             fos.write(content.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            System.err.println("Error writing output file: " + filePath);
+            System.err.println("Error writing output file: " + outputPath);
             e.printStackTrace();
         }
     }

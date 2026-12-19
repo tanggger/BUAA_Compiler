@@ -81,11 +81,11 @@ public class PrimaryExp extends Exp {
 
     @Override
     public int getDimension() {
-        if (lval != null) {
-            return lval.getDimension();
-        } else {
-            return 0;
-        }
+        return switch (type) {
+            case Exp -> exp.getDimension();
+            case LVAL -> lval.getDimension();
+            case NUMBER -> 0;
+        };
     }
 
     @Override

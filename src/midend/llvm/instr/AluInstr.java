@@ -1,6 +1,7 @@
 package midend.llvm.instr;
 
 import backend.mips.Register;
+import backend.mips.MipsBuilder;
 import backend.mips.assembly.MipsAlu;
 import backend.mips.assembly.MipsMdu;
 import midend.llvm.value.IrValue;
@@ -101,6 +102,10 @@ public class AluInstr extends Instruction {
         Register regR = this.getRegisterOrK1(op2);
         Register regResult = this.getRegisterOrK0(this);
 
+        if (MipsBuilder.isOptimized() && emitImmediate(op1, op2, regResult)) {
+            return;
+        }
+
         if (Setting.FINE_TUNING && aluOp == AluOp.MUL) {
             int power = -1;
             IrValue targetOp = null;
@@ -130,6 +135,7 @@ public class AluInstr extends Instruction {
         if (Setting.FINE_TUNING && aluOp == AluOp.SDIV) {
             if (op2 instanceof IrConstantInt constInt) {
                 int val = constInt.getValue();
+                long magnitude = Math.abs((long) val);
                 if (val == 1) {
                     this.loadValueToRegister(op1, regResult);
                     this.saveResult(this, regResult);
@@ -139,8 +145,8 @@ public class AluInstr extends Instruction {
                     new MipsAlu(MipsAlu.AluType.SUBU, regResult, Register.ZERO, regL);
                     this.saveResult(this, regResult);
                     return;
-                } else if (val > 0 && (val & (val - 1)) == 0) {
-                    int power = Integer.numberOfTrailingZeros(val);
+                } else if (magnitude > 0 && (magnitude & (magnitude - 1)) == 0) {
+                    int power = Long.numberOfTrailingZeros(magnitude);
                     Register regTemp = Register.V1; // 使用 $v1 避开栈模式下的 $k0 冲突
                     this.loadValueToRegister(op1, regL);
 
@@ -155,6 +161,9 @@ public class AluInstr extends Instruction {
                     new MipsAlu(MipsAlu.AluType.SRL, regTemp, regTemp, 32 - power);
                     new MipsAlu(MipsAlu.AluType.ADDU, regTemp, regL, regTemp);
                     new MipsAlu(MipsAlu.AluType.SRA, regResult, regTemp, power);
+                    if (val < 0) {
+                        new MipsAlu(MipsAlu.AluType.SUBU, regResult, Register.ZERO, regResult);
+                    }
 
                     this.saveResult(this, regResult);
                     return;
@@ -213,6 +222,36 @@ public class AluInstr extends Instruction {
         saveResult(this, regResult);
     }
 
+    private boolean emitImmediate(IrValue left, IrValue right, Register result) {
+        if (aluOp.canChangeOrder() && left instanceof IrConstantInt) {
+            IrValue temporary = left;
+            left = right;
+            right = temporary;
+        }
+        if (!(right instanceof IrConstantInt constant)) {
+            return false;
+        }
+        long immediate = constant.getValue();
+        MipsAlu.AluType operation;
+        switch (aluOp) {
+            case ADD, SUB -> {
+                if (aluOp == AluOp.SUB) immediate = -immediate;
+                if (immediate < Short.MIN_VALUE || immediate > Short.MAX_VALUE) return false;
+                operation = MipsAlu.AluType.ADDIU;
+            }
+            case AND, OR -> {
+                if (immediate < 0 || immediate > 65535) return false;
+                operation = aluOp == AluOp.AND ? MipsAlu.AluType.ANDI : MipsAlu.AluType.ORI;
+            }
+            default -> { return false; }
+        }
+        Register source = getRegisterOrK0(left);
+        loadValueToRegister(left, source);
+        new MipsAlu(operation, result, source, (int) immediate);
+        saveResult(this, result);
+        return true;
+    }
+
     private void optimizeConstDiv(Register regL, Register regResult, IrValue op1, int val) {
         int d = val;
         int absD = Math.abs(d);
@@ -242,11 +281,12 @@ public class AluInstr extends Instruction {
 
     private void optimizeConstRem(Register regL, Register regResult, IrValue op1, int val) {
         int d = val;
+        long magnitude = Math.abs((long) d);
         Register regQ = Register.K1;
         Register regTemp = Register.V1; // 使用 $v1 作为辅助临时寄存器，防止踩坏 regL ($k0)
 
-        if (d > 0 && (d & (d - 1)) == 0) {
-            int power = Integer.numberOfTrailingZeros(d);
+        if (magnitude > 0 && (magnitude & (magnitude - 1)) == 0) {
+            int power = Long.numberOfTrailingZeros(magnitude);
             this.loadValueToRegister(op1, regL);
             // new MipsAlu(MipsAlu.AluType.SRA, Register.K0, regL, 31);
             // new MipsAlu(MipsAlu.AluType.SRL, Register.K0, Register.K0, 32 - power);

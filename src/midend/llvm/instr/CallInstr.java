@@ -13,6 +13,8 @@ import midend.llvm.value.IrParameter;
 import midend.llvm.value.IrValue;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -103,7 +105,8 @@ public class CallInstr extends Instruction {
             }
         } else {
             int currentOffset = MipsBuilder.getCurrentStackOffset();
-            List<Register> allocatedRegList = MipsBuilder.getAllocatedRegister();
+            List<Register> allocatedRegList = MipsBuilder.isOptimized()
+                    ? getLiveRegisters(arguments) : MipsBuilder.getAllocatedRegister();
             saveCurrent(currentOffset, allocatedRegList);
             fillParams(arguments, currentOffset, allocatedRegList);
             currentOffset = currentOffset - 4 * allocatedRegList.size() - 8;
@@ -113,6 +116,35 @@ public class CallInstr extends Instruction {
             recoverCurrent(currentOffset, allocatedRegList);
             handleReturnValue();
         }
+    }
+
+    private List<Register> getLiveRegisters(List<IrValue> arguments) {
+        Set<IrValue> live = new HashSet<>(parentBlock.getOutValueSet());
+        List<Instruction> instructions = parentBlock.getInstructions();
+        for (int i = instructions.size() - 1; i >= 0; i--) {
+            Instruction instruction = instructions.get(i);
+            if (instruction == this) break;
+            if (instruction instanceof MoveInstr move) {
+                live.remove(move.getDstValue());
+                live.add(move.getSrcValue());
+            } else {
+                if (instruction.defValue()) live.remove(instruction);
+                live.addAll(instruction.getUseValueList());
+            }
+        }
+        live.remove(this);
+        // 参数寄存器也可能在填充后续实参之前被覆盖。
+        for (IrValue argument : arguments) {
+            if (argument instanceof IrParameter) live.add(argument);
+        }
+        Set<Register> registers = new HashSet<>();
+        for (IrValue value : live) {
+            Register register = MipsBuilder.getValueToRegister(value);
+            if (register != null) registers.add(register);
+        }
+        List<Register> result = new ArrayList<>(registers);
+        result.sort(Enum::compareTo);
+        return result;
     }
 
     private void saveCurrent(int currentOffset, List<Register> allocatedRegList) {

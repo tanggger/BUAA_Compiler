@@ -84,9 +84,10 @@ public class Compiler {
             String llvmIrCodeAfterOpt = llvmModuleAfterOpt.toString();
             if (Setting.FINE_TUNING) {
                 new optimize.RemovePhi().Optimize();
+                new optimize.ActiveAnalysis().Optimize();
             }
             MipsModule mipsModuleAfterOpt = new MipsModule();
-            MipsBuilder.setMipsModule(mipsModuleAfterOpt);
+            MipsBuilder.setMipsModule(mipsModuleAfterOpt, Setting.FINE_TUNING);
             llvmModuleAfterOpt.toMips();
             if (Setting.FINE_TUNING) {
                 PeepHole peepHole = new PeepHole(mipsModuleAfterOpt);

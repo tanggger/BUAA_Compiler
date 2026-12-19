@@ -1,0 +1,13 @@
+int step(int x, int y) {
+    int a = x * 3 + y;
+    if (a > 100) return a - 7;
+    return a + 5;
+}
+int main() {
+    int n = getint(), i, sum = 0;
+    for (i = 0; i < n; i = i + 1) {
+        sum = sum + step(i, 11) + step(i + 1, 11);
+    }
+    printf("%d\n", sum);
+    return 0;
+}

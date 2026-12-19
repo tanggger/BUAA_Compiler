@@ -112,7 +112,9 @@ public class LVal extends Exp {
     @Override
     public int calculate() {
         String name = this.ident.getTokenContent();
-        Symbol symbol = SymbolTable.getSymbolGlobal(name);
+        if (symbol == null) {
+            throw new ConstExp.UnresolvedConstantException(name);
+        }
 
         if (!(symbol instanceof ValueSymbol valueSymbol)) {
             throw new RuntimeException("Undefined symbol in constant expression: " + name);
@@ -124,6 +126,9 @@ public class LVal extends Exp {
             int index = this.exp.calculate();
             List<ConstExp> values = constInitVal.getValues();
             int arraySize = valueSymbol.getArraySize();
+            if (arraySize < 0) {
+                throw new ConstExp.UnresolvedConstantException(name);
+            }
             if (index >= 0 && index < arraySize) {
                 if (index < values.size()) {
                     return values.get(index).calculate();

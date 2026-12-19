@@ -57,6 +57,7 @@ public class Lvn extends Optimizer {
         // 第二阶段：公共子表达式删除 (Common Subexpression Elimination)
         HashSet<Instruction> gvnAddInstrSet = new HashSet<>();
         this.foldInstr(block, gvnAddInstrSet);
+        forwardLocalLoads(block);
 
         // 第三阶段：递归处理所有被当前块直接支配的块（支配树 DFS）
         for (IrBasicBlock dominateBlock : block.getDirectDominateBlocks()) {
@@ -68,6 +69,31 @@ public class Lvn extends Optimizer {
         // 保证哈希映射只在当前路径及其后代中有效
         for (Instruction addedInstr : gvnAddInstrSet) {
             this.gvnHashMap.remove(addedInstr.getGvnHash());
+        }
+    }
+
+    private void forwardLocalLoads(IrBasicBlock block) {
+        HashMap<IrValue, IrValue> available = new HashMap<>();
+        Iterator<Instruction> iterator = block.getInstructions().iterator();
+        while (iterator.hasNext()) {
+            Instruction instruction = iterator.next();
+            if (instruction instanceof StoreInstr store) {
+                // 未做别名分析，任何写入都可能改变此前读取的地址。
+                available.clear();
+                available.put(store.getPointer(), store.getValue());
+            } else if (instruction instanceof CallInstr) {
+                available.clear();
+            } else if (instruction instanceof LoadInstr load) {
+                IrValue previous = available.get(load.getPointer());
+                if (previous != null) {
+                    load.modifyAllUsersToNewValue(previous);
+                    load.removeAllValueUse();
+                    iterator.remove();
+                    load.setParentBlock(null);
+                } else {
+                    available.put(load.getPointer(), load);
+                }
+            }
         }
     }
 

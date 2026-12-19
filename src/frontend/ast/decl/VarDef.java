@@ -73,7 +73,7 @@ public class VarDef extends Node {
         if (isStatic) {
             if (isArray) {
                 arrayDimension.visit();
-                int size = arrayDimension.calculate();
+                int size = arrayDimension.calculateArraySize();
                 symbol = ValueSymbol.createStaticArray(name, line, size);
             } else {
                 symbol = ValueSymbol.createStaticVar(name, line);
@@ -81,7 +81,7 @@ public class VarDef extends Node {
         } else {
             if (isArray) {
                 arrayDimension.visit();
-                int size = arrayDimension.calculate();
+                int size = arrayDimension.calculateArraySize();
                 symbol = ValueSymbol.createArray(name, line, size);
             } else {
                 symbol = ValueSymbol.createVar(name, line);

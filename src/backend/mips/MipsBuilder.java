@@ -23,9 +23,19 @@ public class MipsBuilder {
     private static HashMap<IrValue, Register> valueToRegisterMap;
     private static HashMap<IrValue, Integer> valueToStackMap;
     private static int currentStackOffset;
+    private static boolean optimized;
 
     public static void setMipsModule(MipsModule module) {
+        setMipsModule(module, false);
+    }
+
+    public static void setMipsModule(MipsModule module, boolean optimize) {
         mipsModule = module;
+        optimized = optimize;
+    }
+
+    public static boolean isOptimized() {
+        return optimized;
     }
 
     public static void addAssembly(MipsAssembly mipsAssembly) {

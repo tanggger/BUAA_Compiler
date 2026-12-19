@@ -29,4 +29,19 @@ public class ConstExp extends Exp {
     public int calculate() {
         return addExp.calculate();
     }
+
+    public int calculateArraySize() {
+        try {
+            return calculate();
+        } catch (UnresolvedConstantException e) {
+            // 未定义名称已在语义分析中报错，保留未知长度并继续检查后续语句。
+            return -1;
+        }
+    }
+
+    static class UnresolvedConstantException extends RuntimeException {
+        UnresolvedConstantException(String name) {
+            super("Unresolved constant: " + name);
+        }
+    }
 }

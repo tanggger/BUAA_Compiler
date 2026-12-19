@@ -61,7 +61,7 @@ public class ConstDef extends Node {
         if (isArray) {
             symbol = ValueSymbol.createConstArray(name, line, 0);
             arrayDimension.visit();
-            int size = arrayDimension.calculate();
+            int size = arrayDimension.calculateArraySize();
             symbol.setArraySize(size);
         } else {
             symbol = ValueSymbol.createConst(name, line);
