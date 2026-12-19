@@ -50,50 +50,51 @@ public class Compiler {
         SemanticAnalyzer analyzer = new SemanticAnalyzer();
         analyzer.analyze(astRoot);
 
-        Visitor visitorBeforeOpt = new Visitor(astRoot);
-        IrModule llvmModuleBeforeOpt = visitorBeforeOpt.generate();
-        String llvmIrCodeBeforeOpt = llvmModuleBeforeOpt.toString();
-        MipsModule mipsModuleBeforeOpt = new MipsModule();
-        MipsBuilder.setMipsModule(mipsModuleBeforeOpt);
-        llvmModuleBeforeOpt.toMips();
-        String mipsCodeBeforeOpt = mipsModuleBeforeOpt.toString();
-
-        SymbolTable.resetTraversal();
-
-        Visitor visitorAfterOpt = new Visitor(astRoot);
-        IrModule llvmModuleAfterOpt = visitorAfterOpt.generate();
-        if (Setting.FINE_TUNING) {
-            for (IrFunction function : llvmModuleAfterOpt.getFunctionList()) {
-                if (!function.isBuiltIn()) {
-                    function.buildNameMap();
-                }
-            }
-            OptimizeManager.init(llvmModuleAfterOpt);
-            OptimizeManager.optimize();
-            for (IrFunction function : llvmModuleAfterOpt.getFunctionList()) {
-                if (!function.isBuiltIn()) {
-                    function.buildNameMap();
-                }
-            }
-        }
-        String llvmIrCodeAfterOpt = llvmModuleAfterOpt.toString();
-        if (Setting.FINE_TUNING) {
-            new optimize.RemovePhi().Optimize();
-        }
-        MipsModule mipsModuleAfterOpt = new MipsModule();
-        MipsBuilder.setMipsModule(mipsModuleAfterOpt);
-        llvmModuleAfterOpt.toMips();
-        if (Setting.FINE_TUNING) {
-            PeepHole peepHole = new PeepHole(mipsModuleAfterOpt);
-            peepHole.peep();
-        }
-        String mipsCodeAfterOpt = mipsModuleAfterOpt.toString();
-
-        // Output the lexical analysis results.
+        // 语义分析后立即检查错误，如有错误则输出并退出，不执行代码生成
         if (recorder.hasErrors()) {
             List<Error> errors = recorder.getErrors();
             OutputHandler.writeErrorOutput(errors, errorOutputFile);
         } else {
+            Visitor visitorBeforeOpt = new Visitor(astRoot);
+            IrModule llvmModuleBeforeOpt = visitorBeforeOpt.generate();
+            String llvmIrCodeBeforeOpt = llvmModuleBeforeOpt.toString();
+            MipsModule mipsModuleBeforeOpt = new MipsModule();
+            MipsBuilder.setMipsModule(mipsModuleBeforeOpt);
+            llvmModuleBeforeOpt.toMips();
+            String mipsCodeBeforeOpt = mipsModuleBeforeOpt.toString();
+
+            SymbolTable.resetTraversal();
+
+            Visitor visitorAfterOpt = new Visitor(astRoot);
+            IrModule llvmModuleAfterOpt = visitorAfterOpt.generate();
+            if (Setting.FINE_TUNING) {
+                for (IrFunction function : llvmModuleAfterOpt.getFunctionList()) {
+                    if (!function.isBuiltIn()) {
+                        function.buildNameMap();
+                    }
+                }
+                OptimizeManager.init(llvmModuleAfterOpt);
+                OptimizeManager.optimize();
+                for (IrFunction function : llvmModuleAfterOpt.getFunctionList()) {
+                    if (!function.isBuiltIn()) {
+                        function.buildNameMap();
+                    }
+                }
+            }
+            String llvmIrCodeAfterOpt = llvmModuleAfterOpt.toString();
+            if (Setting.FINE_TUNING) {
+                new optimize.RemovePhi().Optimize();
+            }
+            MipsModule mipsModuleAfterOpt = new MipsModule();
+            MipsBuilder.setMipsModule(mipsModuleAfterOpt);
+            llvmModuleAfterOpt.toMips();
+            if (Setting.FINE_TUNING) {
+                PeepHole peepHole = new PeepHole(mipsModuleAfterOpt);
+                peepHole.peep();
+            }
+            String mipsCodeAfterOpt = mipsModuleAfterOpt.toString();
+
+            // 代码到达此处说明无错误，直接输出结果
             OutputHandler.writeLexerOutput(lexer.getTokens(), lexerFile);
             OutputHandler.writeTraceOutput(parser.getOutput(), parserFile);
             OutputHandler.writeSymbolOutput(SymbolTable.getCurrentSymbolTable(), symbolFile);

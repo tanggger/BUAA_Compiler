@@ -36,11 +36,7 @@ public class CompUnit extends Node {
             } else if (token1.getTokenType() == TokenType.STATICTK) {
                 topLevelDefs.add(VarDecl.parse(parser));
             } else if (token1.getTokenType() == TokenType.INTTK && token2.getTokenType() != TokenType.MAINTK) {
-                int offset = 1;
-                while(parser.peek(offset).getTokenType() != TokenType.LPARENT && parser.peek(offset).getTokenType() != TokenType.SEMICN) {
-                    offset++;
-                }
-                if (parser.peek(offset).getTokenType() == TokenType.LPARENT) {
+                if (parser.peek(2).getTokenType() == TokenType.LPARENT) {
                     topLevelDefs.add(FuncDef.parse(parser));
                 } else {
                     topLevelDefs.add(VarDecl.parse(parser));

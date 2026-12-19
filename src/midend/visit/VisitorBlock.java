@@ -136,9 +136,15 @@ public class VisitorBlock {
         List<ConstExp> elements = constInitVal.getValues();
         IrBasicBlock currentBlock = coordinator.getCurrentBlock();
 
-        for (int i = 0; i < elements.size() && i < arraySize; i++) {
-            ConstExp element = elements.get(i);
-            IrValue elemValue = coordinator.getExpVisitor().visitExp(element.getAddExp());
+        for (int i = 0; i < arraySize; i++) {
+            IrValue elemValue;
+            if (i < elements.size()) {
+                ConstExp element = elements.get(i);
+                elemValue = coordinator.getExpVisitor().visitExp(element.getAddExp());
+            } else {
+                elemValue = builder.createConstantInt32(0);
+            }
+
             // 生成 GEP 指令：获取数组第 i 个元素的指针
             List<IrValue> indices = List.of(
                     builder.createConstantInt32(0),
@@ -153,9 +159,15 @@ public class VisitorBlock {
         List<Exp> elements = initVal.getValues();
         IrBasicBlock currentBlock = coordinator.getCurrentBlock();
 
-        for (int i = 0; i < elements.size() && i < arraySize; i++) {
-            Exp elem = elements.get(i);
-            IrValue elemValue = coordinator.getExpVisitor().visitExp(elem);
+        for (int i = 0; i < arraySize; i++) {
+            IrValue elemValue;
+
+            if (i < elements.size()) {
+                Exp elem = elements.get(i);
+                elemValue = coordinator.getExpVisitor().visitExp(elem);
+            } else {
+                elemValue = builder.createConstantInt32(0);
+            }
 
             // 生成 GEP 指令计算偏移
             List<IrValue> indices = List.of(

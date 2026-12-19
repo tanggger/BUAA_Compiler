@@ -21,7 +21,7 @@ public class Lexer {
         KEYWORDS.put("const", TokenType.CONSTTK);
         KEYWORDS.put("int", TokenType.INTTK);
         KEYWORDS.put("void", TokenType.VOIDTK);
-        KEYWORDS.put("main",  TokenType.MAINTK);
+        KEYWORDS.put("main", TokenType.MAINTK);
         KEYWORDS.put("if", TokenType.IFTK);
         KEYWORDS.put("else", TokenType.ELSETK);
         KEYWORDS.put("for", TokenType.FORTK);
@@ -37,7 +37,9 @@ public class Lexer {
         this.recorder = errorRecorder;
     }
 
-    public List<Token> getTokens() { return tokens; }
+    public List<Token> getTokens() {
+        return tokens;
+    }
 
     public void analyze() {
         while (!isAtEnd()) {
@@ -48,25 +50,57 @@ public class Lexer {
 
     private void scanToken() {
         char c = advance();
-        switch(c) {
-            case '+': addToken(TokenType.PLUS);     break;
-            case '-': addToken(TokenType.MINU);     break;
-            case '*': addToken(TokenType.MULT);     break;
-            case '%': addToken(TokenType.MOD);      break;
-            case ';': addToken(TokenType.SEMICN);   break;
-            case ',': addToken(TokenType.COMMA);    break;
-            case '(': addToken(TokenType.LPARENT);  break;
-            case ')': addToken(TokenType.RPARENT);  break;
-            case '[': addToken(TokenType.LBRACK);   break;
-            case ']': addToken(TokenType.RBRACK);   break;
-            case '{': addToken(TokenType.LBRACE);   break;
-            case '}': addToken(TokenType.RBRACE);   break;
+        switch (c) {
+            case '+':
+                addToken(TokenType.PLUS);
+                break;
+            case '-':
+                addToken(TokenType.MINU);
+                break;
+            case '*':
+                addToken(TokenType.MULT);
+                break;
+            case '%':
+                addToken(TokenType.MOD);
+                break;
+            case ';':
+                addToken(TokenType.SEMICN);
+                break;
+            case ',':
+                addToken(TokenType.COMMA);
+                break;
+            case '(':
+                addToken(TokenType.LPARENT);
+                break;
+            case ')':
+                addToken(TokenType.RPARENT);
+                break;
+            case '[':
+                addToken(TokenType.LBRACK);
+                break;
+            case ']':
+                addToken(TokenType.RBRACK);
+                break;
+            case '{':
+                addToken(TokenType.LBRACE);
+                break;
+            case '}':
+                addToken(TokenType.RBRACE);
+                break;
 
             // Processing operators that may be double characters.
-            case '=': addToken(match('=') ? TokenType.EQL : TokenType.ASSIGN);  break;
-            case '!': addToken(match('=') ? TokenType.NEQ : TokenType.NOT);  break;
-            case '<': addToken(match('=') ? TokenType.LEQ : TokenType.LSS);     break;
-            case '>': addToken(match('=') ? TokenType.GEQ : TokenType.GRE);     break;
+            case '=':
+                addToken(match('=') ? TokenType.EQL : TokenType.ASSIGN);
+                break;
+            case '!':
+                addToken(match('=') ? TokenType.NEQ : TokenType.NOT);
+                break;
+            case '<':
+                addToken(match('=') ? TokenType.LEQ : TokenType.LSS);
+                break;
+            case '>':
+                addToken(match('=') ? TokenType.GEQ : TokenType.GRE);
+                break;
 
             // Handle && and ||, and catch 'a' class errors.
             case '&':
@@ -89,10 +123,12 @@ public class Lexer {
             // Handle comments and division sign
             case '/':
                 if (match('/')) {
-                    while (peek() != '\n' && !isAtEnd()) advance();
+                    while (peek() != '\n' && !isAtEnd())
+                        advance();
                 } else if (match('*')) {
                     while (!(peek() == '*' && peekNext() == '/') && !isAtEnd()) {
-                        if (peek() == '\n') lineNumber++;
+                        if (peek() == '\n')
+                            lineNumber++;
                         advance();
                     }
                     if (!isAtEnd()) {
@@ -145,7 +181,8 @@ public class Lexer {
 
     private void scanString() {
         while (peek() != '"' && !isAtEnd()) {
-            if (peek() == '\n') lineNumber++;
+            if (peek() == '\n')
+                lineNumber++;
             advance();
         }
         if (!isAtEnd()) {
@@ -154,7 +191,9 @@ public class Lexer {
         addToken(TokenType.STRCON);
     }
 
-    private boolean isAtEnd() { return currentIndex >= source.length(); }
+    private boolean isAtEnd() {
+        return currentIndex >= source.length();
+    }
 
     private boolean match(char expected) {
         if (isAtEnd() || source.charAt(currentIndex) != expected) {
@@ -169,12 +208,14 @@ public class Lexer {
     }
 
     private char peek() {
-        if (isAtEnd()) return '\0';
+        if (isAtEnd())
+            return '\0';
         return source.charAt(currentIndex);
     }
 
     private char peekNext() {
-        if (currentIndex + 1 >= source.length()) return '\0';
+        if (currentIndex + 1 >= source.length())
+            return '\0';
         return source.charAt(currentIndex + 1);
     }
 

@@ -43,6 +43,14 @@ public class PhiInstr extends Instruction {
         this.addUseValue(value);
     }
 
+    public IrBasicBlock getIncomingBlock(int index) {
+        return this.prevBlockList.get(index);
+    }
+
+    public List<IrBasicBlock> getPrevBlockList() {
+        return this.prevBlockList;
+    }
+
     public IrValue getValue(IrBasicBlock block) {
         int index = this.prevBlockList.indexOf(block);
         if (index == -1) {

@@ -175,7 +175,7 @@ public class FuncInline extends Optimizer {
                     if (origin instanceof PhiInstr originPhi) {
                         for (int i = 0; i < originPhi.getUseValueCount(); i++) {
                             IrValue oldVal = originPhi.getUseValue(i);
-                            IrBasicBlock oldBlk = originPhi.getParentBlock().getPredecessors().get(i);
+                            IrBasicBlock oldBlk = originPhi.getIncomingBlock(i);
 
                             IrValue newVal = mapValue(oldVal, valueMap);
                             IrBasicBlock newBlk = blockMap.get(oldBlk);
